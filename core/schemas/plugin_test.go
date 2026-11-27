@@ -245,3 +245,95 @@ func TestHTTPResponseMetadataPoolReset(t *testing.T) {
 	assert.Zero(t, reused.StatusCode)
 	assert.Empty(t, reused.Headers)
 }
+
+// llmMCPPlugin implements LLMPlugin and MCPPlugin with hooks that do nothing.
+type llmMCPPlugin struct{ name string }
+
+func (p *llmMCPPlugin) GetName() string { return p.name }
+func (p *llmMCPPlugin) Cleanup() error  { return nil }
+func (p *llmMCPPlugin) PreRequestHook(*BifrostContext, *BifrostRequest) error {
+	return nil
+}
+func (p *llmMCPPlugin) PreLLMHook(_ *BifrostContext, req *BifrostRequest) (*BifrostRequest, *LLMPluginShortCircuit, error) {
+	return req, nil, nil
+}
+func (p *llmMCPPlugin) PostLLMHook(_ *BifrostContext, resp *BifrostResponse, err *BifrostError) (*BifrostResponse, *BifrostError, error) {
+	return resp, err, nil
+}
+func (p *llmMCPPlugin) PreMCPHook(_ *BifrostContext, req *BifrostMCPRequest) (*BifrostMCPRequest, *MCPPluginShortCircuit, error) {
+	return req, nil, nil
+}
+func (p *llmMCPPlugin) PostMCPHook(_ *BifrostContext, resp *BifrostMCPResponse, err *BifrostError) (*BifrostMCPResponse, *BifrostError, error) {
+	return resp, err, nil
+}
+
+// declaringPlugin has every LLM and MCP hook method but declares only some kinds.
+type declaringPlugin struct {
+	llmMCPPlugin
+	kinds []PluginType
+}
+
+func (p *declaringPlugin) DeclaresPluginType(t PluginType) bool {
+	for _, kind := range p.kinds {
+		if kind == t {
+			return true
+		}
+	}
+	return false
+}
+
+func TestAsPluginHelpersFollowTheGoTypeWithoutADeclarer(t *testing.T) {
+	plugin := &llmMCPPlugin{name: "plain"}
+	if _, ok := AsLLMPlugin(plugin); !ok {
+		t.Error("an LLMPlugin without a declarer must join the LLM pipeline")
+	}
+	if _, ok := AsMCPPlugin(plugin); !ok {
+		t.Error("an MCPPlugin without a declarer must join the MCP pipeline")
+	}
+	if _, ok := AsHTTPTransportPlugin(plugin); ok {
+		t.Error("a plugin without HTTP transport methods must not join the HTTP pipeline")
+	}
+	if _, ok := AsObservabilityPlugin(plugin); ok {
+		t.Error("a plugin without Inject must not be an observability plugin")
+	}
+}
+
+func TestAsPluginHelpersHonourDeclaredKinds(t *testing.T) {
+	plugin := &declaringPlugin{llmMCPPlugin: llmMCPPlugin{name: "scripted"}, kinds: []PluginType{PluginTypeMCP}}
+	if _, ok := AsLLMPlugin(plugin); ok {
+		t.Error("a plugin that declines LLM hooks must stay out of the LLM pipeline")
+	}
+	if _, ok := AsMCPPlugin(plugin); !ok {
+		t.Error("a plugin that declares MCP hooks must join the MCP pipeline")
+	}
+	if _, ok := AsHTTPTransportPlugin(plugin); ok {
+		t.Error("declaring a kind never adds one the Go type does not implement")
+	}
+	none := &declaringPlugin{llmMCPPlugin: llmMCPPlugin{name: "empty"}}
+	if _, ok := AsLLMPlugin(none); ok {
+		t.Error("a plugin that declares nothing joins no pipeline")
+	}
+	if _, ok := AsMCPPlugin(none); ok {
+		t.Error("a plugin that declares nothing joins no pipeline")
+	}
+}
+
+// BenchmarkAsLLMPlugin measures the declarer check an As*Plugin call adds to a type assertion.
+func BenchmarkAsLLMPlugin(b *testing.B) {
+	for _, tc := range []struct {
+		name   string
+		plugin BasePlugin
+	}{
+		{"plain", &llmMCPPlugin{name: "plain"}},
+		{"declaring", &declaringPlugin{llmMCPPlugin: llmMCPPlugin{name: "scripted"}, kinds: []PluginType{PluginTypeLLM}}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				if _, ok := AsLLMPlugin(tc.plugin); !ok {
+					b.Fatal("not an LLM plugin")
+				}
+			}
+		})
+	}
+}

@@ -1,10 +1,13 @@
 package server
 
 import (
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/maximhq/bifrost/core/schemas"
 	"github.com/maximhq/bifrost/framework/logstore"
+	dynamicPlugins "github.com/maximhq/bifrost/framework/plugins"
 	"github.com/maximhq/bifrost/transports/v2/bifrost-http/lib"
 )
 
@@ -49,6 +52,56 @@ func TestGovernanceLogTimestampPrecisionFollowsTheLogsStore(t *testing.T) {
 	} {
 		if got := GovernanceLogTimestampPrecision(tc.config); got != tc.want {
 			t.Errorf("%s: precision = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+// declaringDynamicPlugin is a .so adapter, which has every hook method, that declares only kinds.
+type declaringDynamicPlugin struct {
+	*dynamicPlugins.DynamicPlugin
+	name  string
+	kinds []schemas.PluginType
+}
+
+func (p *declaringDynamicPlugin) GetName() string { return p.name }
+func (p *declaringDynamicPlugin) Cleanup() error  { return nil }
+func (p *declaringDynamicPlugin) DeclaresPluginType(t schemas.PluginType) bool {
+	return slices.Contains(p.kinds, t)
+}
+
+func TestInferPluginTypesHonoursDeclaredKinds(t *testing.T) {
+	plain := &declaringDynamicPlugin{DynamicPlugin: &dynamicPlugins.DynamicPlugin{}, name: "all"}
+	// Without a declarer every interface the Go type has counts.
+	all := InferPluginTypes(struct{ *dynamicPlugins.DynamicPlugin }{plain.DynamicPlugin})
+	want := []schemas.PluginType{schemas.PluginTypeLLM, schemas.PluginTypeMCP, schemas.PluginTypeA2A, schemas.PluginTypeHTTP}
+	if !slices.Equal(all, want) {
+		t.Fatalf("InferPluginTypes(.so adapter) = %v, want %v", all, want)
+	}
+	plain.kinds = []schemas.PluginType{schemas.PluginTypeHTTP}
+	if got := InferPluginTypes(plain); !slices.Equal(got, []schemas.PluginType{schemas.PluginTypeHTTP}) {
+		t.Fatalf("InferPluginTypes(HTTP only) = %v", got)
+	}
+	plain.kinds = nil
+	if got := InferPluginTypes(plain); len(got) != 0 {
+		t.Fatalf("InferPluginTypes(no hooks) = %v, want none", got)
+	}
+}
+
+func TestTouchesObservabilityCoversTheReplacedInstance(t *testing.T) {
+	observing := &declaringDynamicPlugin{DynamicPlugin: &dynamicPlugins.DynamicPlugin{}, name: "p", kinds: []schemas.PluginType{schemas.PluginTypeObservability}}
+	silent := &declaringDynamicPlugin{DynamicPlugin: &dynamicPlugins.DynamicPlugin{}, name: "p", kinds: []schemas.PluginType{schemas.PluginTypeLLM}}
+	for _, tc := range []struct {
+		name             string
+		previous, plugin schemas.BasePlugin
+		want             bool
+	}{
+		{"new instance observes", nil, observing, true},
+		{"replaced instance observed", observing, silent, true},
+		{"neither observes", silent, silent, false},
+		{"first load without Inject", nil, silent, false},
+	} {
+		if got := touchesObservability(tc.previous, tc.plugin); got != tc.want {
+			t.Errorf("%s: touchesObservability = %t, want %t", tc.name, got, tc.want)
 		}
 	}
 }

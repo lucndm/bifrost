@@ -91,14 +91,14 @@ func (s *BifrostHTTPServer) CollectObservabilityPlugins() []schemas.Observabilit
 
 	// Check LLM plugins
 	for _, plugin := range s.Config.GetLoadedLLMPlugins() {
-		if observabilityPlugin, ok := plugin.(schemas.ObservabilityPlugin); ok {
+		if observabilityPlugin, ok := schemas.AsObservabilityPlugin(plugin); ok {
 			observabilityPlugins = append(observabilityPlugins, observabilityPlugin)
 		}
 	}
 
 	// Check MCP plugins
 	for _, plugin := range s.Config.GetLoadedMCPPlugins() {
-		if observabilityPlugin, ok := plugin.(schemas.ObservabilityPlugin); ok {
+		if observabilityPlugin, ok := schemas.AsObservabilityPlugin(plugin); ok {
 			observabilityPlugins = append(observabilityPlugins, observabilityPlugin)
 		}
 	}

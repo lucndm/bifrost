@@ -24,19 +24,19 @@ import (
 // InferPluginTypes determines which interface types a plugin implements
 func InferPluginTypes(plugin schemas.BasePlugin) []schemas.PluginType {
 	var types []schemas.PluginType
-	if _, ok := plugin.(schemas.LLMPlugin); ok {
+	if _, ok := schemas.AsLLMPlugin(plugin); ok {
 		types = append(types, schemas.PluginTypeLLM)
 	}
-	if _, ok := plugin.(schemas.MCPPlugin); ok {
+	if _, ok := schemas.AsMCPPlugin(plugin); ok {
 		types = append(types, schemas.PluginTypeMCP)
 	}
-	if _, ok := plugin.(schemas.A2APlugin); ok {
+	if _, ok := schemas.AsA2APlugin(plugin); ok {
 		types = append(types, schemas.PluginTypeA2A)
 	}
-	if _, ok := plugin.(schemas.RelayPlugin); ok {
+	if _, ok := schemas.AsRelayPlugin(plugin); ok {
 		types = append(types, schemas.PluginTypeRelay)
 	}
-	if _, ok := plugin.(schemas.HTTPTransportPlugin); ok {
+	if _, ok := schemas.AsHTTPTransportPlugin(plugin); ok {
 		types = append(types, schemas.PluginTypeHTTP)
 	}
 	return types
