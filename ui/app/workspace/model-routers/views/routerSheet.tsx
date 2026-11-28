@@ -8,7 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { getErrorMessage } from "@/lib/store";
 import { useSetModelRouterRoutingMutation, useUpdateModelRouterMutation } from "@/lib/store/apis/governanceApi";
 import { useGetProvidersQuery } from "@/lib/store/apis/providersApi";
-import { ModelRouter } from "@/lib/types/complexityRouter";
+import { MODEL_ROUTER_EMPTY_TARGETS, ModelRouter } from "@/lib/types/complexityRouter";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RoutingRuleScope } from "@/lib/types/routingRules";
 import { modelRouterSheetSchema, type ModelRouterSheetFormSchema } from "@/lib/types/schemas";
 import { validateRateLimitAndBudgetRules, validateRoutingRules } from "@/lib/utils/celConverterRouting";
@@ -188,6 +189,47 @@ export function RouterSheet({ router, onClose, turnOn = false, onSaved }: Router
 								)}
 							/>
 
+							<FormField
+								control={form.control}
+								name="chain"
+								render={({ field }) => (
+									<FormItem className="flex items-center justify-between gap-4 rounded-lg border p-4">
+										<div className="space-y-0.5">
+											<FormLabel>{tmr("conditional.chainLabel")}</FormLabel>
+											<FormDescription>{tmr("conditional.chainHelp")}</FormDescription>
+										</div>
+										<FormControl>
+											<Switch checked={field.value} onCheckedChange={field.onChange} data-testid="model-router-sheet-chain-switch" />
+										</FormControl>
+									</FormItem>
+								)}
+							/>
+
+							<FormField
+								control={form.control}
+								name="empty_target"
+								render={({ field }) => (
+									<FormItem className="gap-3">
+										<FormLabel>{trt("emptyTargetColumn")}</FormLabel>
+										<Select value={field.value} onValueChange={field.onChange}>
+											<FormControl>
+												<SelectTrigger className="w-full" data-testid="model-router-sheet-empty-target-select">
+													<SelectValue />
+												</SelectTrigger>
+											</FormControl>
+											<SelectContent>
+												{MODEL_ROUTER_EMPTY_TARGETS.map((value) => (
+													<SelectItem key={value} value={value}>
+														{trt(`emptyTarget.${value}`)}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<FormDescription className="text-xs">{trt("emptyTargetHelp")}</FormDescription>
+									</FormItem>
+								)}
+							/>
+
 							<Separator />
 
 							<div className="space-y-1">
@@ -219,7 +261,7 @@ export function RouterSheet({ router, onClose, turnOn = false, onSaved }: Router
 										<FormItem className="gap-3">
 											<FormLabel>{t("routing.priority")}</FormLabel>
 											<FormControl>
-												<Input {...field} type="number" min={0} max={1000} data-testid="model-router-routing-priority-input" />
+												<Input {...field} type="number" min={0} data-testid="model-router-routing-priority-input" />
 											</FormControl>
 											<FormDescription className="text-xs">{trt("priorityHelp")}</FormDescription>
 											<FormMessage data-testid="model-router-routing-priority-error" />

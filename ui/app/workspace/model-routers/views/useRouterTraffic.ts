@@ -188,8 +188,8 @@ export function tierSplit(rankings: DimensionRankingEntry[]): TierCount[] {
 // that router's rows through the model_router_id index. A request the
 // classifier gave no tier is not counted, so the split can sum to less than
 // the router's requests. Undefined while it loads or fails.
-export function useRouterTierSplit(routerId: string, window: TrafficWindow): TierCount[] | undefined {
+export function useRouterTierSplit(routerId: string, window: TrafficWindow, skip = false): TierCount[] | undefined {
 	const filters = useMemo(() => ({ ...window, model_router_ids: [routerId] }), [window, routerId]);
-	const { data } = useGetDimensionRankingsQuery({ filters, dimension: "complexity_tier", all: true });
+	const { data } = useGetDimensionRankingsQuery({ filters, dimension: "complexity_tier", all: true }, { skip });
 	return useMemo(() => (data ? tierSplit(data.rankings ?? []) : undefined), [data]);
 }

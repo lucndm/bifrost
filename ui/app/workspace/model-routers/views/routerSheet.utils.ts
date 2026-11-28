@@ -27,6 +27,8 @@ export function routerSheetDefaults(router: ModelRouter, turnOn = false): ModelR
 		name: router.name,
 		description: router.description ?? "",
 		enabled: turnOn || router.routing.enabled,
+		chain: router.routing.chain ?? false,
+		empty_target: router.routing.empty_target ?? "original_model",
 		scope: router.routing.scope,
 		scope_id: router.routing.scope_id ?? "",
 		priority: String(router.routing.priority),
@@ -67,6 +69,8 @@ export function routerSheetChanges(
 	}
 	if (priority !== saved.priority) routing.priority = priority;
 	if (values.enabled !== saved.enabled) routing.enabled = values.enabled;
+	if (values.chain !== (saved.chain ?? false)) routing.chain = values.chain;
+	if (values.empty_target !== (saved.empty_target ?? "original_model")) routing.empty_target = values.empty_target;
 
 	const changes: RouterSheetChanges = {};
 	if (Object.keys(routing).length > 0) changes.routing = routing;
@@ -95,6 +99,8 @@ export function withSavedRouting(baseline: ModelRouter, sent: Partial<ModelRoute
 	}
 	if (sent.priority !== undefined) routing.priority = sent.priority;
 	if (sent.enabled !== undefined) routing.enabled = sent.enabled;
+	if (sent.chain !== undefined) routing.chain = sent.chain;
+	if (sent.empty_target !== undefined) routing.empty_target = sent.empty_target;
 	return { ...baseline, routing };
 }
 

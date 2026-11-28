@@ -34,6 +34,19 @@ test.describe('Routers', () => {
       llm: { provider: 'openai', model: 'gpt-4o-mini', timeout: '4000ms', message_history_count: 1 },
       routing: { enabled: false, scope: 'global', priority: 1 },
     },
+    // What a routing rule became: a conditional router with weighted targets and one fallback chain.
+    {
+      id: 'eu-azure',
+      name: 'EU to Azure',
+      mode: 'conditional',
+      keywords: KEYWORDS,
+      targets: [
+        { provider: 'openai', model: 'gpt-4o', key_id: 'openai-key', weight: 0.7, ttft_timeout_ms: 1500 },
+        { provider: 'openai', model: 'gpt-4o-mini', weight: 0.3, ttft_timeout_ms: 1500 },
+      ],
+      fallbacks: ['openai/gpt-4o-mini'],
+      routing: { enabled: true, chain: true, scope: 'global', priority: 4, cel_expression: 'headers["x-env"] == "prod"' },
+    },
   ]
   type MockRouter = Record<string, unknown> & { id: string; routing: Record<string, unknown> }
   // What the gateway holds during one test: a create, a save or a delete
@@ -58,7 +71,9 @@ test.describe('Routers', () => {
         if (route.request().method() === 'POST') {
           const body = route.request().postDataJSON() as Record<string, unknown>
           createdBodies.push(body)
-          const created: MockRouter = { ...body, id: 'engineering', routing: { enabled: false, scope: 'global', priority: 3 } }
+          // As the gateway saves it: the routing sent, or the default after the other global routers.
+          const routing = { enabled: body.mode === 'conditional', scope: 'global', priority: 5, ...(body.routing as object | undefined) }
+          const created: MockRouter = { ...body, id: 'engineering', routing }
           routers.push(created)
           return route.fulfill({ json: created })
         }
@@ -97,6 +112,7 @@ test.describe('Routers', () => {
         if (endpoint === 'targets') {
           targetBodies.push(body)
           router.targets = body.targets
+          if (body.fallbacks !== undefined) router.fallbacks = body.fallbacks
           return route.fulfill({ json: router })
         }
         routingBodies.push(body)
@@ -249,11 +265,14 @@ test.describe('Routers', () => {
 
     // A name is required before the next step.
     await page.getByTestId('model-router-wizard-next').click()
-    await expect(page.getByTestId('model-router-wizard-step-classifier')).toBeDisabled()
+    await expect(page.getByTestId('model-router-wizard-step-mode')).toBeDisabled()
     await page.getByTestId('model-router-name-input').fill('Engineering assistant')
     await page.getByTestId('model-router-description-input').fill('Coding agents and IDE traffic.')
     await page.getByTestId('model-router-wizard-next').click()
 
+    // A classifier router picks its classifier next.
+    await page.getByTestId('model-router-mode-option-classifier').click()
+    await page.getByTestId('model-router-wizard-next').click()
     await expect(page.getByTestId('complexity-router-classifier-option-llm')).toBeVisible()
     await page.getByTestId('complexity-router-classifier-option-semantic').click()
     await page.getByTestId('model-router-wizard-next').click()
@@ -362,27 +381,82 @@ test.describe('Routers', () => {
     expect(routingBodies).toHaveLength(0)
   })
 
-  test('should point the Complexity Router page at Routers', async ({ page }) => {
-    // The Complexity Router page reads its own saved config and classifier
-    // status, which are mocked like the routers so the notice does not depend
-    // on what the gateway holds.
-    await page.route(
-      (url) => url.pathname === '/api/routing/complexity-analyzer-config',
-      async (route) => {
-        if (route.request().method() !== 'GET') return route.continue()
-        await route.fulfill({ json: { classifier: 'semantic', keywords: KEYWORDS } })
-      },
-    )
-    await page.route(
-      (url) => url.pathname === '/api/routing/complexity-analyzer-status',
-      async (route) => {
-        if (route.request().method() !== 'GET') return route.continue()
-        await route.fulfill({ json: { state: 'ready', loaded: 3, total: 3, cached_phrases: 3 } })
-      },
-    )
-    await page.goto('/workspace/complexity-router')
-    await expect(page.getByTestId('complexity-router-routers-notice')).toBeVisible()
-    await page.getByTestId('complexity-router-routers-notice-link').click()
-    await expect(page).toHaveURL(/\/workspace\/model-routers/)
+  test('should send the routing rules and Complexity Router pages to Routers', async ({ page }) => {
+    for (const path of ['/workspace/routing-rules', '/workspace/complexity-router', '/workspace/providers/routing-rules']) {
+      await page.goto(path)
+      await expect(page).toHaveURL(/\/workspace\/model-routers$/)
+      await expect(page.getByTestId('model-routers-view')).toBeVisible()
+    }
+    await page.goto('/workspace/routing-rules/tree')
+    await expect(page).toHaveURL(/\/workspace\/model-routers\/tree$/)
+  })
+
+  test('should show which type each router is in the list', async ({ page }) => {
+    await page.goto('/workspace/model-routers')
+    await expect(page.getByTestId('model-router-row-eu-azure-type')).toContainText('Conditional')
+    await expect(page.getByTestId('model-router-row-eu-azure-type')).toContainText('2 targets')
+    await expect(page.getByTestId('model-router-row-support-type')).toContainText('Classifier')
+  })
+
+  test('should create a conditional router with its targets and fallbacks in one call', async ({ page }) => {
+    await page.goto('/workspace/model-routers')
+    await page.getByTestId('model-router-create-button').click()
+    await page.getByTestId('model-router-name-input').fill('Premium plan')
+    await page.getByTestId('model-router-wizard-next').click()
+    // Conditional is the default type.
+    await expect(page.getByTestId('model-router-mode-option-conditional')).toHaveAttribute('aria-checked', 'true')
+    await page.getByTestId('model-router-wizard-next').click()
+
+    await expect(page.getByTestId('conditional-router-fields')).toBeVisible()
+    await page.getByTestId('conditional-router-chain-switch').click()
+    await page.getByTestId('conditional-router-ttft-input').fill('1200')
+    await page.getByTestId('conditional-router-fallback-add').click()
+    await page.getByTestId('model-router-wizard-create').click()
+
+    await expect.poll(() => createdBodies.length).toBe(1)
+    expect(createdBodies[0]).toMatchObject({
+      name: 'Premium plan',
+      mode: 'conditional',
+      routing: { enabled: true, chain: true, scope: 'global', cel_expression: '' },
+      targets: [{ weight: 1, ttft_timeout_ms: 1200 }],
+      fallbacks: [],
+    })
+    expect(createdBodies[0].routing).not.toHaveProperty('priority')
+    await expect(page).toHaveURL(/router=engineering/)
+  })
+
+  test('should give a conditional router an overview and its routing only, and save the routing', async ({ page }) => {
+    await page.goto('/workspace/model-routers?router=eu-azure')
+    await expect(page.getByTestId('model-router-tab-overview')).toBeVisible()
+    await expect(page.getByTestId('model-router-tab-routing')).toBeVisible()
+    await expect(page.getByTestId('model-router-tab-configuration')).toHaveCount(0)
+    await expect(page.getByTestId('model-router-tab-models')).toHaveCount(0)
+    await expect(page.getByTestId('model-router-fact-targets')).toContainText('2 targets')
+    await expect(page.getByTestId('model-router-fact-fallbacks')).toContainText('1 fallback')
+
+    await page.getByTestId('model-router-tab-routing').click()
+    await expect(page.getByTestId('conditional-router-chain-switch')).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('conditional-router-ttft-input')).toHaveValue('1500')
+    await page.getByTestId('conditional-router-priority-input').fill('6')
+    await page.getByTestId('model-router-conditional-save-button').click()
+
+    await expect.poll(() => targetBodies.length).toBe(1)
+    expect(routingBodies[0]).toMatchObject({ priority: 6, chain: true, scope: 'global', cel_expression: 'headers["x-env"] == "prod"' })
+    // The targets and the fallback chain are saved together, each as stored.
+    expect(targetBodies[0]).toEqual({
+      targets: [
+        { provider: 'openai', model: 'gpt-4o', key_id: 'openai-key', weight: 0.7, ttft_timeout_ms: 1500 },
+        { provider: 'openai', model: 'gpt-4o-mini', weight: 0.3, ttft_timeout_ms: 1500 },
+      ],
+      fallbacks: ['openai/gpt-4o-mini'],
+    })
+  })
+
+  test('should draw the routers in the routing tree', async ({ page }) => {
+    await page.goto('/workspace/model-routers')
+    await page.getByTestId('model-routers-tree-button').click()
+    await expect(page).toHaveURL(/\/workspace\/model-routers\/tree/)
+    await expect(page.getByTestId('routing-tree-rule-node-eu-azure')).toBeVisible()
+    await expect(page.getByTestId('routing-tree-rule-node-support')).toBeVisible()
   })
 })

@@ -1711,7 +1711,7 @@
 		"newRuleAria": "Adicionar regra de encaminhamento",
 		"createFirstAria": "Crie a sua primeira regra de encaminhamento",
 		"viewTree": "Ver Árvore",
-		"viewTreeAria": "Ver árvore de regras de encaminhamento",
+		"viewTreeAria": "Ver árvore de roteamento",
 		"createTitle": "Criar nova regra de encaminhamento",
 		"editTitle": "Editar regra de roteamento",
 		"saveRule": "Guardar regra",
@@ -1762,12 +1762,12 @@
 		"entries": "entradas",
 		"treeTitle": "Árvore de encaminhamento",
 		"treeEmpty": "Sem regras de encaminhamento para apresentar",
-		"treeLoadFailed": "Falha ao carregar regras de encaminhamento",
+		"treeLoadFailed": "Falha ao carregar os roteadores",
 		"treeNeedsLargerScreen": "A árvore de encaminhamento precisa de um ecrã maior",
 		"rulesSubtitle": "Gira regras de encaminhamento baseadas em CEL para encaminhamento inteligente de pedidos entre fornecedores",
 		"complexitySubtitle": "Ajuste como os pedidos de entrada são classificados em quatro níveis. Limiares e listas de palavras-chave alimentam o campo complexity_tier que as regras de encaminhamento podem alvejar.",
 		"complexityDocs": "Documentação",
-		"noRulesDisplay": "Sem regras de encaminhamento para apresentar",
+		"noRulesDisplay": "Nenhum roteador para exibir",
 		"searchAria": "Pesquisar regras de encaminhamento por nome",
 		"deleteConfirm": "Tem a certeza de que pretende eliminar \"{{name}}\"? Esta ação não pode ser anulada.",
 		"complexityLoadFailed": "Não foi possível carregar a configuração do Complexity Router.",
@@ -2386,8 +2386,8 @@
 		"chainRuleTooltip": "Após esta regra corresponder, as regras de encaminhamento são reavaliadas usando o fornecedor/modelo resolvido como novo contexto.",
 		"disabled": "Desativado",
 		"backToRules": "Voltar às regras",
-		"viewRoutingRules": "Ver as regras de encaminhamento",
-		"mobileHelp": "Use a lista de regras de encaminhamento para rever e modificar regras no telemóvel.",
+		"viewRoutingRules": "Ver roteadores",
+		"mobileHelp": "No celular, use a lista de roteadores para revisá-los e alterá-los.",
 		"searchConditions": "Pesquisar condições ou regras…",
 		"resetLayout": "Repor a disposição",
 		"resetLayoutTitle": "Repor o layout predefinido",
@@ -2411,7 +2411,7 @@
 		"passthroughOriginal": "fornecedor e modelo originais",
 		"treeTargetCount_one": "{{count}} destino",
 		"treeTargetCount_other": "{{count}} destinos",
-		"treeChainRuleHelp": "Regra em cadeia: o fornecedor/modelo resolvido volta a ser a nova entrada e toda a cadeia de âmbitos é reavaliada.",
+		"treeChainRuleHelp": "Roteador encadeado: o provedor/modelo resolvido volta como nova entrada e toda a cadeia de escopos é reavaliada.",
 		"treeResolvedTarget": "Destino resolvido (nova entrada)",
 		"treePriority": "Prioridade {{value}}",
 		"actionsAria": "Ações para a regra de encaminhamento {{name}}",
@@ -2534,7 +2534,11 @@
 				"classifier": "Classificador",
 				"classifierDescription": "Escolha como é atribuído um nível de complexidade a cada pedido.",
 				"configuration": "Configuração",
-				"configurationDescription": "A base com que o classificador trabalha. Pode alterar tudo isto mais tarde."
+				"configurationDescription": "A base com que o classificador trabalha. Pode alterar tudo isto mais tarde.",
+				"mode": "Tipo",
+				"modeDescription": "Escolha como este roteador decide para onde vai uma solicitação.",
+				"routing": "Roteamento",
+				"routingDescription": "Quais solicitações ele recebe e para onde vão. Você pode alterar tudo depois."
 			},
 			"overview": {
 				"metrics": {
@@ -2552,7 +2556,10 @@
 					"classifierPending": "Configure o classificador para que o encaminhador possa distribuir os pedidos.",
 					"modelsDone": "Todos os níveis têm um modelo.",
 					"modelsPending": "Um nível sem modelo mantém o modelo indicado no pedido.",
-					"pickModels": "Escolher modelos"
+					"pickModels": "Escolher modelos",
+					"targets": "Destinos",
+					"targetsDone": "O roteador tem um destino.",
+					"targetsPending": "Adicione um destino para que o roteador possa rotear solicitações."
 				},
 				"facts": {
 					"notConfigured": "Ainda não configurado",
@@ -2564,7 +2571,19 @@
 					"pickModels": "Escolha um modelo para cada nível",
 					"priority": "Prioridade {{priority}}",
 					"everyRequest": "Todas as solicitações",
-					"withCondition": "Com uma condição"
+					"withCondition": "Com uma condição",
+					"type": "Tipo",
+					"chained": "Encadeado",
+					"notChained": "Não encadeado",
+					"targets": "Destinos",
+					"addTarget": "Adicionar um destino",
+					"requestModel": "Modelo da solicitação",
+					"fallbacks": "Fallbacks",
+					"noFallbacks": "Mantém os da solicitação",
+					"targetCount_one": "{{count}} destino",
+					"targetCount_other": "{{count}} destinos",
+					"fallbackCount_one": "{{count}} fallback",
+					"fallbackCount_other": "{{count}} fallbacks"
 				},
 				"status": {
 					"offTitle": "Este roteador está desativado",
@@ -2598,21 +2617,46 @@
 			},
 			"routing": {
 				"description": "Escolha quais solicitações este roteador assume.",
-				"orderNote": "As regras de roteamento são executadas primeiro. Depois, o primeiro roteador que corresponder assume a solicitação como as regras a deixaram, incluindo qualquer modelo ou fornecedor que elas tenham alterado.",
-				"complexityRules": {
-					"title": "Regras de roteamento com nível de complexidade detectadas",
-					"bodySingle": "A regra de roteamento <rules/> usa <code>complexity_tier</code> e está ativada. O roteador de complexidade legado classifica as solicitações dela antes deste roteador, o que resulta em duas classificações para a mesma solicitação. Isso adiciona latência, por isso recomendamos mover essa regra para a configuração do roteador.",
-					"bodyMany": "As seguintes regras de roteamento usam <code>complexity_tier</code> e estão ativadas: <rules/>. O roteador de complexidade legado classifica as solicitações delas antes deste roteador, o que resulta em duas classificações para a mesma solicitação. Isso adiciona latência, por isso recomendamos mover essas regras para a configuração do roteador.",
-					"more_one": "mais {{count}}",
-					"more_other": "mais {{count}}",
-					"openRules": "Abrir regras de roteamento",
-					"readMore": "Ler mais"
-				},
 				"everyRequest": "Todas as solicitações do escopo",
-				"priorityHelp": "O valor mais baixo é testado primeiro dentro de um escopo. Os roteadores têm prioridades próprias, separadas das regras de roteamento.",
-				"priorityInvalid": "Insira um número inteiro de 0 a 1000.",
+				"priorityHelp": "O menor é tentado primeiro dentro do escopo.",
+				"priorityInvalid": "Insira um número inteiro a partir de 0.",
 				"conditionLabel": "Condição",
-				"conditionHelp": "Deixe vazio para assumir todas as solicitações do escopo. Compare o campo de modelo para que os apps peçam este roteador pelo nome. O nível não pode ser usado aqui: o roteador o decide depois de assumir a solicitação."
+				"conditionHelp": "Deixe vazio para assumir todas as solicitações do escopo. Compare o campo de modelo para que os apps peçam este roteador pelo nome. O nível não pode ser usado aqui: o roteador o decide depois de assumir a solicitação.",
+				"emptyTargetColumn": "Quando um nível não tem modelo",
+				"emptyTargetHelp": "Também se aplica quando uma solicitação não pode ser classificada.",
+				"emptyTarget": {
+					"original_model": "Manter o modelo da solicitação",
+					"next_router": "Tentar o próximo roteador"
+				},
+				"chained": "Encadeado",
+				"orderNote": "Os roteadores são tentados do escopo mais restrito ao mais amplo e depois por prioridade. O primeiro roteador ativado cuja condição é verdadeira e que tem um destino para a solicitação a recebe."
+			},
+			"columnType": "Tipo",
+			"typeClassifier": "Classificador · {{classifier}}",
+			"mode": {
+				"label": "Tipo de roteador",
+				"conditional": {
+					"title": "Condicional",
+					"description": "Envia cada solicitação que atende a uma condição para os destinos escolhidos, com pesos, chaves fixadas e fallbacks. O que uma regra de roteamento fazia."
+				},
+				"classifier": {
+					"title": "Classificador",
+					"description": "Classifica cada solicitação como simples, média ou complexa e envia cada nível ao seu próprio modelo."
+				}
+			},
+			"conditional": {
+				"enabledLabel": "Ativar roteador",
+				"enabledHelp": "Somente roteadores ativados recebem solicitações.",
+				"chainLabel": "Encadear roteador",
+				"chainHelp": "Depois que este roteador aplica um destino, avalia os roteadores de novo com o provedor e o modelo escolhidos; por exemplo, normaliza primeiro um alias e depois roteia pelo nome real.",
+				"priorityPlaceholder": "Depois dos outros no mesmo escopo",
+				"priorityHelp": "O menor é tentado primeiro dentro do escopo (0 primeiro).",
+				"conditionHelp": "Combina solicitações por modelo, provedor, cabeçalhos, parâmetros e uso. Deixe vazio para receber todas as solicitações do escopo.",
+				"scopeEntityRequired": "Escolha a quem este roteador se aplica.",
+				"ttftNoFallbackWarning": "Este roteador não tem fallbacks, então o limite só se aplica quando a solicitação traz os seus.",
+				"routingDescription": "Quais solicitações este roteador recebe e para onde as envia.",
+				"saved": "Roteamento salvo",
+				"saveFailed": "Não foi possível salvar o roteamento: {{error}}"
 			}
 		}
 	},

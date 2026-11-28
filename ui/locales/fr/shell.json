@@ -245,7 +245,8 @@
 			"prompt": "Créer un prompt",
 			"promptFolder": "Créer un dossier de prompts",
 			"skill": "Créer une compétence",
-			"apiKey": "Créer une clé API"
+			"apiKey": "Créer une clé API",
+			"modelRouter": "Créer un routeur"
 		},
 		"toast": {
 			"linkCopied": "Lien copié",
@@ -568,7 +569,9 @@
 			"no_bifrost_mcp": {
 				"summary": "Warp n'est pas configuré sur ce déploiement.",
 				"cause": "Warp a besoin du Bifrost MCP pour lire la configuration de ce déploiement, et il n'est pas chargé.",
-				"suggestions": ["Demandez à un administrateur de définir l'URL Bifrost dans Paramètres client."]
+				"suggestions": [
+					"Demandez à un administrateur de définir l'URL Bifrost dans Paramètres client."
+				]
 			},
 			"not_configured": {
 				"summary": "Warp n'est pas encore configuré.",

@@ -18,14 +18,17 @@ export type { TierTargetFormData, TierTargetsUpdate } from "./tierTargets";
 export type TierTargetErrors = Partial<Record<DecisionTier, string>>;
 
 export function toTierTargetForms(targets: ModelRouterTarget[] | undefined): TierTargetFormData[] {
-	return (targets ?? []).map((target) => ({
-		tier: target.tier,
-		provider: target.provider ?? "",
-		model: target.model ?? "",
-		key_id: target.key_id ?? "",
-		weight: target.weight,
-		fallbacks: (target.fallbacks ?? []).map(normalizeFallback),
-	}));
+	return (targets ?? [])
+		.filter((target): target is ModelRouterTarget & { tier: DecisionTier } => Boolean(target.tier))
+		.map((target) => ({
+			tier: target.tier,
+			provider: target.provider ?? "",
+			model: target.model ?? "",
+			key_id: target.key_id ?? "",
+			weight: target.weight,
+			ttft_timeout_ms: target.ttft_timeout_ms,
+			fallbacks: (target.fallbacks ?? []).map(normalizeFallback),
+		}));
 }
 
 export function toTierTargetPayload(targets: TierTargetFormData[]): ModelRouterTarget[] {
@@ -35,6 +38,8 @@ export function toTierTargetPayload(targets: TierTargetFormData[]): ModelRouterT
 		model: target.model || undefined,
 		key_id: target.key_id || undefined,
 		weight: target.weight,
+		// The first-token deadline is not edited here; it is kept as saved.
+		...(target.ttft_timeout_ms ? { ttft_timeout_ms: target.ttft_timeout_ms } : {}),
 		fallbacks: target.fallbacks.filter((fallback) => fallback.provider.trim()).map(denormalizeFallback),
 	}));
 }
@@ -46,9 +51,8 @@ export function validateTierTargets(targets: TierTargetFormData[], t: TFunction<
 	for (const tier of COMPLEXITY_TIER_VALUES) {
 		const inTier = targets.filter((target) => target.tier === tier);
 		if (inTier.length === 0) continue;
-		if (inTier.some((target) => !target.provider.trim() && !target.model.trim())) {
-			tiers[tier] = t("routing.modelRouters.models.providerOrModel");
-		} else if (inTier.some((target) => !(target.weight > 0))) {
+		// A target that names neither keeps the request's provider and model.
+		if (inTier.some((target) => !(target.weight > 0))) {
 			tiers[tier] = t("routing.modelRouters.models.weightPositive");
 		} else {
 			const total = inTier.reduce((sum, target) => sum + target.weight, 0);

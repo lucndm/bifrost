@@ -32,6 +32,8 @@ describe("routerSheetDefaults", () => {
 			name: "Support",
 			description: "Tickets",
 			enabled: false,
+			chain: false,
+			empty_target: "original_model",
 			scope: "team",
 			scope_id: "team-1",
 			priority: "7",

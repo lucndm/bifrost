@@ -1711,7 +1711,7 @@
 		"newRuleAria": "Añadir regla de enrutamiento",
 		"createFirstAria": "Crea tu primera regla de enrutamiento",
 		"viewTree": "Ver Árbol",
-		"viewTreeAria": "Ver el árbol de reglas de enrutamiento",
+		"viewTreeAria": "Ver árbol de enrutamiento",
 		"createTitle": "Crear una nueva regla de rutina",
 		"editTitle": "Editar Regla de Routing",
 		"saveRule": "Regla",
@@ -1762,12 +1762,12 @@
 		"entries": "entradas",
 		"treeTitle": "Árbol de enrutamiento",
 		"treeEmpty": "No hay reglas de enrutamiento para mostrar",
-		"treeLoadFailed": "No se puede cargar reglas de enrutamiento",
+		"treeLoadFailed": "No se pudieron cargar los routers",
 		"treeNeedsLargerScreen": "El árbol de rugido necesita una pantalla más grande",
 		"rulesSubtitle": "Gestionar reglas de enrutamiento basadas en CEL para una solicitud inteligente enrutamiento entre proveedores",
 		"complexitySubtitle": "Sintoniza cómo las solicitudes entrantes se clasifican en cuatro niveles. Las listas de Umbral y Palabras Clave alimentan el campo de complejidad_tier que las reglas de enrutamiento pueden apuntar.",
 		"complexityDocs": "Documentación",
-		"noRulesDisplay": "No hay reglas de enrutamiento para mostrar",
+		"noRulesDisplay": "No hay routers que mostrar",
 		"searchAria": "Buscar reglas de enrutamiento por nombre",
 		"deleteConfirm": "¿Estás seguro de que quieres eliminar \"{{name}}\"? Esta acción no puede ser deshecha.",
 		"complexityLoadFailed": "No se pudo cargar la configuración del Router de Complejidad.",
@@ -2386,8 +2386,8 @@
 		"chainRuleTooltip": "Después de que esta regla coincida, las reglas de enrutamiento se reevaluan utilizando el proveedor/modelo resuelto como el nuevo contexto.",
 		"disabled": "Discapacitados",
 		"backToRules": "Volver a las reglas",
-		"viewRoutingRules": "Ver reglas de enrutamiento",
-		"mobileHelp": "Usa la lista de reglas de enrutamiento para revisar y modificar reglas en móvil.",
+		"viewRoutingRules": "Ver routers",
+		"mobileHelp": "En el móvil, usa la lista de routers para revisarlos y cambiarlos.",
 		"searchConditions": "Condiciones de búsqueda o reglas...",
 		"resetLayout": "Reiniciar el diseño",
 		"resetLayoutTitle": "Reiniciar el diseño predeterminado",
@@ -2411,7 +2411,7 @@
 		"passthroughOriginal": "proveedor y modelo originales",
 		"treeTargetCount_one": "{{count}} destino",
 		"treeTargetCount_other": "{{count}} destinos",
-		"treeChainRuleHelp": "Regla encadenada: el proveedor/modelo resuelto vuelve como nueva entrada y se reevalúa toda la cadena de ámbitos.",
+		"treeChainRuleHelp": "Router encadenado: el proveedor/modelo resuelto vuelve como nueva entrada y se reevalúa toda la cadena de ámbitos.",
 		"treeResolvedTarget": "Destino resuelto (nueva entrada)",
 		"treePriority": "Prioridad {{value}}",
 		"actionsAria": "Acciones para la regla de enrutamiento {{name}}",
@@ -2534,7 +2534,11 @@
 				"classifier": "Clasificador",
 				"classifierDescription": "Elige cómo se asigna un nivel de complejidad a cada solicitud.",
 				"configuration": "Configuración",
-				"configurationDescription": "Con qué trabaja el clasificador. Puedes cambiar todo esto más adelante."
+				"configurationDescription": "Con qué trabaja el clasificador. Puedes cambiar todo esto más adelante.",
+				"mode": "Tipo",
+				"modeDescription": "Elige cómo decide este router adónde va una solicitud.",
+				"routing": "Enrutamiento",
+				"routingDescription": "Qué solicitudes toma y adónde van. Puedes cambiar todo esto más tarde."
 			},
 			"overview": {
 				"metrics": {
@@ -2552,7 +2556,10 @@
 					"classifierPending": "Configura el clasificador para que el enrutador pueda ordenar las solicitudes.",
 					"modelsDone": "Todos los niveles tienen un modelo.",
 					"modelsPending": "Un nivel sin modelo conserva el modelo indicado en la solicitud.",
-					"pickModels": "Elegir modelos"
+					"pickModels": "Elegir modelos",
+					"targets": "Destinos",
+					"targetsDone": "El router tiene un destino.",
+					"targetsPending": "Añade un destino para que el router pueda enrutar solicitudes."
 				},
 				"facts": {
 					"notConfigured": "Aún sin configurar",
@@ -2564,7 +2571,19 @@
 					"pickModels": "Elige un modelo para cada nivel",
 					"priority": "Prioridad {{priority}}",
 					"everyRequest": "Todas las solicitudes",
-					"withCondition": "Con una condición"
+					"withCondition": "Con una condición",
+					"type": "Tipo",
+					"chained": "Encadenado",
+					"notChained": "Sin encadenar",
+					"targets": "Destinos",
+					"addTarget": "Añadir un destino",
+					"requestModel": "Modelo de la solicitud",
+					"fallbacks": "Alternativas",
+					"noFallbacks": "Mantiene las de la solicitud",
+					"targetCount_one": "{{count}} destino",
+					"targetCount_other": "{{count}} destinos",
+					"fallbackCount_one": "{{count}} alternativa",
+					"fallbackCount_other": "{{count}} alternativas"
 				},
 				"status": {
 					"offTitle": "Este enrutador está desactivado",
@@ -2598,21 +2617,46 @@
 			},
 			"routing": {
 				"description": "Elige qué solicitudes toma este enrutador.",
-				"orderNote": "Las reglas de enrutamiento se ejecutan primero. Después, el primer enrutador que coincide toma la solicitud tal como la dejaron las reglas, incluido cualquier modelo o proveedor que hayan cambiado.",
-				"complexityRules": {
-					"title": "Se detectaron reglas de enrutamiento con nivel de complejidad",
-					"bodySingle": "La regla de enrutamiento <rules/> usa <code>complexity_tier</code> y está activada. El enrutador de complejidad heredado clasifica sus solicitudes antes que este enrutador, lo que da lugar a dos clasificaciones de la misma solicitud. Esto añade latencia, por lo que recomendamos trasladar esta regla a la configuración del enrutador.",
-					"bodyMany": "Las siguientes reglas de enrutamiento usan <code>complexity_tier</code> y están activadas: <rules/>. El enrutador de complejidad heredado clasifica sus solicitudes antes que este enrutador, lo que da lugar a dos clasificaciones de la misma solicitud. Esto añade latencia, por lo que recomendamos trasladar estas reglas a la configuración del enrutador.",
-					"more_one": "{{count}} más",
-					"more_other": "{{count}} más",
-					"openRules": "Abrir reglas de enrutamiento",
-					"readMore": "Leer más"
-				},
 				"everyRequest": "Todas las solicitudes del ámbito",
-				"priorityHelp": "Un valor menor se prueba primero dentro de un ámbito. Los enrutadores tienen sus propias prioridades, separadas de las de las reglas de enrutamiento.",
-				"priorityInvalid": "Introduce un número entero entre 0 y 1000.",
+				"priorityHelp": "El menor se prueba primero dentro de un ámbito.",
+				"priorityInvalid": "Introduce un número entero desde 0.",
 				"conditionLabel": "Condición",
-				"conditionHelp": "Déjala vacía para tomar todas las solicitudes del ámbito. Compara el campo de modelo para que las apps pidan este enrutador por su nombre. El nivel no se puede usar aquí: el enrutador lo decide después de tomar la solicitud."
+				"conditionHelp": "Déjala vacía para tomar todas las solicitudes del ámbito. Compara el campo de modelo para que las apps pidan este enrutador por su nombre. El nivel no se puede usar aquí: el enrutador lo decide después de tomar la solicitud.",
+				"emptyTargetColumn": "Cuando un nivel no tiene modelo",
+				"emptyTargetHelp": "También se aplica cuando una solicitud no se puede clasificar.",
+				"emptyTarget": {
+					"original_model": "Mantener el modelo de la solicitud",
+					"next_router": "Probar el siguiente router"
+				},
+				"chained": "Encadenado",
+				"orderNote": "Los routers se prueban del ámbito más estrecho al más amplio y luego por prioridad. El primer router activado cuya condición se cumple y que tiene un destino para la solicitud la toma."
+			},
+			"columnType": "Tipo",
+			"typeClassifier": "Clasificador · {{classifier}}",
+			"mode": {
+				"label": "Tipo de router",
+				"conditional": {
+					"title": "Condicional",
+					"description": "Envía cada solicitud que cumple una condición a los destinos que elijas, con pesos, claves fijadas y alternativas. Lo que hacía una regla de enrutamiento."
+				},
+				"classifier": {
+					"title": "Clasificador",
+					"description": "Clasifica cada solicitud como simple, media o compleja y envía cada nivel a su propio modelo."
+				}
+			},
+			"conditional": {
+				"enabledLabel": "Activar router",
+				"enabledHelp": "Solo los routers activados toman solicitudes.",
+				"chainLabel": "Encadenar router",
+				"chainHelp": "Después de que este router aplique un destino, vuelve a evaluar los routers con el proveedor y modelo elegidos; por ejemplo, normaliza primero un alias y luego enruta por el nombre real.",
+				"priorityPlaceholder": "Después de los demás de su ámbito",
+				"priorityHelp": "El menor se prueba primero dentro de un ámbito (0 primero).",
+				"conditionHelp": "Filtra solicitudes por modelo, proveedor, encabezados, parámetros y uso. Déjalo vacío para tomar todas las solicitudes del ámbito.",
+				"scopeEntityRequired": "Elige a quién se aplica este router.",
+				"ttftNoFallbackWarning": "Este router no tiene alternativas, así que el límite solo se aplica cuando la solicitud trae las suyas.",
+				"routingDescription": "Qué solicitudes toma este router y adónde las envía.",
+				"saved": "Enrutamiento guardado",
+				"saveFailed": "No se pudo guardar el enrutamiento: {{error}}"
 			}
 		}
 	},

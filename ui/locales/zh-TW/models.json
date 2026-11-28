@@ -1711,7 +1711,7 @@
 		"newRuleAria": "新增路由規則",
 		"createFirstAria": "建立第一條路由規則",
 		"viewTree": "檢視樹",
-		"viewTreeAria": "檢視路由規則樹",
+		"viewTreeAria": "檢視路由樹",
 		"createTitle": "建立新路由規則",
 		"editTitle": "編輯路由規則",
 		"saveRule": "儲存規則",
@@ -1762,12 +1762,12 @@
 		"entries": "項",
 		"treeTitle": "路由樹",
 		"treeEmpty": "沒有可顯示的路由規則",
-		"treeLoadFailed": "載入路由規則失敗",
+		"treeLoadFailed": "無法載入路由器",
 		"treeNeedsLargerScreen": "路由樹需要更大的螢幕",
 		"rulesSubtitle": "管理基於 CEL 的路由規則，實現跨供應商的智慧請求路由",
 		"complexitySubtitle": "調整如何將入站請求劃分到四個層級。閾值與關鍵詞列表會寫入 complexity_tier 欄位，供路由規則使用。",
 		"complexityDocs": "文件",
-		"noRulesDisplay": "沒有可顯示的路由規則",
+		"noRulesDisplay": "沒有可顯示的路由器",
 		"searchAria": "按名稱搜尋路由規則",
 		"deleteConfirm": "確定要刪除「{{name}}」嗎？此操作無法撤銷。",
 		"complexityLoadFailed": "無法載入複雜度路由器配置。",
@@ -2384,8 +2384,8 @@
 		"chainRuleTooltip": "此規則匹配後，會使用解析出的供應商/模型作為新上下文重新評估路由規則。",
 		"disabled": "已停用",
 		"backToRules": "返回規則",
-		"viewRoutingRules": "檢視路由規則",
-		"mobileHelp": "在移動裝置上請使用路由規則列表來檢視和修改規則。",
+		"viewRoutingRules": "檢視路由器",
+		"mobileHelp": "在行動裝置上請使用路由器清單檢視和修改路由器。",
 		"searchConditions": "搜尋條件或規則…",
 		"resetLayout": "重置佈局",
 		"resetLayoutTitle": "重置為預設佈局",
@@ -2479,7 +2479,7 @@
 		"passthroughOriginal": "原始供應商與模型",
 		"treeTargetCount_one": "{{count}} 個目標",
 		"treeTargetCount_other": "{{count}} 個目標",
-		"treeChainRuleHelp": "鏈式規則：解析出的供應商 / 模型會作為新的輸入回饋，並重新評估完整的作用域鏈。",
+		"treeChainRuleHelp": "鏈式路由器：解析出的供應商/模型作為新輸入回傳，並重新評估整個範圍鏈。",
 		"treeResolvedTarget": "解析出的目標（新輸入）",
 		"treePriority": "優先順序 {{value}}",
 		"actionsAria": "路由規則 {{name}} 的操作",
@@ -2532,7 +2532,11 @@
 				"classifier": "分類器",
 				"classifierDescription": "選擇如何為每個請求指派複雜度層級。",
 				"configuration": "配置",
-				"configurationDescription": "分類器所依據的設定。之後都可以變更。"
+				"configurationDescription": "分類器所依據的設定。之後都可以變更。",
+				"mode": "類型",
+				"modeDescription": "選擇此路由器如何決定請求的去向。",
+				"routing": "路由",
+				"routingDescription": "它接收哪些請求以及將其送往何處。之後都可以變更。"
 			},
 			"overview": {
 				"metrics": {
@@ -2550,7 +2554,10 @@
 					"classifierPending": "請先設定分類器，路由器才能分類請求。",
 					"modelsDone": "每個層級都已有模型。",
 					"modelsPending": "未設定模型的層級會保留請求中指定的模型。",
-					"pickModels": "選擇模型"
+					"pickModels": "選擇模型",
+					"targets": "目標",
+					"targetsDone": "路由器已有目標。",
+					"targetsPending": "請新增目標，路由器才能路由請求。"
 				},
 				"facts": {
 					"notConfigured": "尚未設定",
@@ -2562,7 +2569,17 @@
 					"pickModels": "為每個層級選擇模型",
 					"priority": "優先順序 {{priority}}",
 					"everyRequest": "所有請求",
-					"withCondition": "有條件"
+					"withCondition": "有條件",
+					"type": "類型",
+					"chained": "鏈式",
+					"notChained": "非鏈式",
+					"targets": "目標",
+					"addTarget": "新增目標",
+					"requestModel": "請求的模型",
+					"fallbacks": "備援",
+					"noFallbacks": "保留請求自帶的備援",
+					"targetCount_other": "{{count}} 個目標",
+					"fallbackCount_other": "{{count}} 個備援"
 				},
 				"status": {
 					"offTitle": "此路由器已關閉",
@@ -2596,21 +2613,46 @@
 			},
 			"routing": {
 				"description": "選擇此路由器要接手哪些請求。",
-				"orderNote": "路由規則會先執行。接著，第一個符合的路由器接手規則處理後的請求，包括規則變更過的模型或供應商。",
-				"complexityRules": {
-					"title": "偵測到使用複雜度層級的路由規則",
-					"bodySingle": "路由規則 <rules/> 使用了 <code>complexity_tier</code> 且已啟用。舊版複雜度路由器會先於此路由器對其請求進行分類，導致同一請求被分類兩次。這會增加延遲，建議將該規則移轉到路由器設定中。",
-					"bodyMany": "以下路由規則使用了 <code>complexity_tier</code> 且已啟用：<rules/>。舊版複雜度路由器會先於此路由器對它們的請求進行分類，導致同一請求被分類兩次。這會增加延遲，建議將這些規則移轉到路由器設定中。",
-					"more_one": "另外 {{count}} 條",
-					"more_other": "另外 {{count}} 條",
-					"openRules": "開啟路由規則",
-					"readMore": "瞭解更多"
-				},
 				"everyRequest": "範圍內的所有請求",
-				"priorityHelp": "在同一範圍內，數值越低越先嘗試。路由器的優先順序獨立於路由規則的優先順序。",
-				"priorityInvalid": "請輸入 0 到 1000 之間的整數。",
+				"priorityHelp": "同一範圍內數值越小越先嘗試。",
+				"priorityInvalid": "請輸入從 0 開始的整數。",
 				"conditionLabel": "條件",
-				"conditionHelp": "留空則接手範圍內的所有請求。比對模型欄位可讓應用程式依名稱請求此路由器。此處不能使用層級：路由器在接手請求後才決定層級。"
+				"conditionHelp": "留空則接手範圍內的所有請求。比對模型欄位可讓應用程式依名稱請求此路由器。此處不能使用層級：路由器在接手請求後才決定層級。",
+				"emptyTargetColumn": "層級沒有模型時",
+				"emptyTargetHelp": "請求無法分類時同樣適用。",
+				"emptyTarget": {
+					"original_model": "保留請求的模型",
+					"next_router": "嘗試下一個路由器"
+				},
+				"chained": "鏈式",
+				"orderNote": "路由器先依最窄的範圍、再依優先順序依次嘗試。條件成立且有該請求目標的第一個已啟用路由器接收請求。"
+			},
+			"columnType": "類型",
+			"typeClassifier": "分類器 · {{classifier}}",
+			"mode": {
+				"label": "路由器類型",
+				"conditional": {
+					"title": "條件",
+					"description": "將符合條件的每個請求傳送到你選擇的目標，支援權重、固定金鑰與備援。即路由規則所做的事。"
+				},
+				"classifier": {
+					"title": "分類器",
+					"description": "將每個請求分為簡單、中等或複雜，並把每個層級傳送到各自的模型。"
+				}
+			},
+			"conditional": {
+				"enabledLabel": "啟用路由器",
+				"enabledHelp": "只有啟用的路由器才會接收請求。",
+				"chainLabel": "鏈式路由器",
+				"chainHelp": "此路由器套用目標後，使用選定的供應商和模型重新評估路由器，例如先正規化別名，再依真實名稱路由。",
+				"priorityPlaceholder": "排在同一範圍內其他路由器之後",
+				"priorityHelp": "同一範圍內數值越小越先嘗試（0 最先）。",
+				"conditionHelp": "依模型、供應商、標頭、參數和用量比對請求。留空則接收該範圍內的所有請求。",
+				"scopeEntityRequired": "請選擇此路由器適用的對象。",
+				"ttftNoFallbackWarning": "此路由器沒有備援，因此只有當請求自帶備援時截止時間才會生效。",
+				"routingDescription": "此路由器接收哪些請求以及將其送往何處。",
+				"saved": "路由已儲存",
+				"saveFailed": "無法儲存路由：{{error}}"
 			}
 		}
 	},

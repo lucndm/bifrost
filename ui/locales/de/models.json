@@ -1711,7 +1711,7 @@
 		"newRuleAria": "Routing-Regel hinzufügen",
 		"createFirstAria": "Erstelle deine erste Routing-Regel",
 		"viewTree": "Baumstruktur anzeigen",
-		"viewTreeAria": "Baumstruktur der Routing-Regeln anzeigen",
+		"viewTreeAria": "Routing-Baum anzeigen",
 		"createTitle": "Neue Routing-Regel erstellen",
 		"editTitle": "Routing-Regel bearbeiten",
 		"saveRule": "Regel speichern",
@@ -1762,12 +1762,12 @@
 		"entries": "Einträge",
 		"treeTitle": "Routing-Baum",
 		"treeEmpty": "Keine Routing-Regeln zum Anzeigen vorhanden",
-		"treeLoadFailed": "Routing-Regeln konnten nicht geladen werden",
+		"treeLoadFailed": "Router konnten nicht geladen werden",
 		"treeNeedsLargerScreen": "Routing-Baum erfordert einen größeren Bildschirm",
 		"rulesSubtitle": "CEL-basierte Routing-Regeln für intelligentes Request-Routing über Anbieter hinweg verwalten",
 		"complexitySubtitle": "Passe an, wie eingehende Anfragen in vier Stufen klassifiziert werden. Schwellenwerte und Keyword-Listen speisen das Feld complexity_tier, auf das Routing-Regeln abzielen können.",
 		"complexityDocs": "Dokumentation",
-		"noRulesDisplay": "Keine Routing-Regeln zum Anzeigen vorhanden",
+		"noRulesDisplay": "Keine Router vorhanden",
 		"searchAria": "Routing-Regeln nach Namen suchen",
 		"deleteConfirm": "Möchtest du „{{name}}“ wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
 		"complexityLoadFailed": "Die Konfiguration des Complexity Routers konnte nicht geladen werden.",
@@ -2386,8 +2386,8 @@
 		"chainRuleTooltip": "Sobald diese Regel zutrifft, werden die Routing-Regeln neu ausgewertet, wobei der aufgelöste Anbieter/das Modell als neuer Kontext verwendet wird.",
 		"disabled": "Deaktiviert",
 		"backToRules": "Zurück zu den Regeln",
-		"viewRoutingRules": "Routing-Regeln anzeigen",
-		"mobileHelp": "Nutze die Liste der Routing-Regeln, um Regeln auf Mobilgeräten zu überprüfen und zu bearbeiten.",
+		"viewRoutingRules": "Router anzeigen",
+		"mobileHelp": "Verwenden Sie auf Mobilgeräten die Router-Liste, um Router zu prüfen und zu ändern.",
 		"searchConditions": "Bedingungen oder Regeln suchen…",
 		"resetLayout": "Layout zurücksetzen",
 		"resetLayoutTitle": "Auf Standard-Layout zurücksetzen",
@@ -2411,7 +2411,7 @@
 		"passthroughOriginal": "ursprünglicher Anbieter und Modell",
 		"treeTargetCount_one": "{{count}} Ziel",
 		"treeTargetCount_other": "{{count}} Ziele",
-		"treeChainRuleHelp": "Verkettungsregel: Der aufgelöste Anbieter und das Modell werden als neue Eingabe verwendet und die gesamte Scope-Kette wird erneut ausgewertet.",
+		"treeChainRuleHelp": "Verketteter Router: Der aufgelöste Anbieter/das Modell wird als neue Eingabe zurückgeführt und die gesamte Bereichskette neu ausgewertet.",
 		"treeResolvedTarget": "Aufgelöstes Ziel (neue Eingabe)",
 		"treePriority": "Priorität {{value}}",
 		"actionsAria": "Aktionen für Routing-Regel {{name}}",
@@ -2534,7 +2534,11 @@
 				"classifier": "Klassifikator",
 				"classifierDescription": "Wähle, wie jeder Anfrage eine Komplexitätsstufe zugewiesen wird.",
 				"configuration": "Konfiguration",
-				"configurationDescription": "Womit der Klassifikator arbeitet. Du kannst all das später ändern."
+				"configurationDescription": "Womit der Klassifikator arbeitet. Du kannst all das später ändern.",
+				"mode": "Typ",
+				"modeDescription": "Wählen Sie, wie dieser Router entscheidet, wohin eine Anfrage geht.",
+				"routing": "Routing",
+				"routingDescription": "Welche Anfragen er übernimmt und wohin sie gehen. Sie können alles später ändern."
 			},
 			"overview": {
 				"metrics": {
@@ -2552,7 +2556,10 @@
 					"classifierPending": "Richte den Klassifikator ein, damit der Router Anfragen einordnen kann.",
 					"modelsDone": "Jede Stufe hat ein Modell.",
 					"modelsPending": "Eine Stufe ohne Modell behält das Modell, das in der Anfrage angegeben ist.",
-					"pickModels": "Modelle wählen"
+					"pickModels": "Modelle wählen",
+					"targets": "Ziele",
+					"targetsDone": "Der Router hat ein Ziel.",
+					"targetsPending": "Fügen Sie ein Ziel hinzu, damit der Router Anfragen routen kann."
 				},
 				"facts": {
 					"notConfigured": "Noch nicht eingerichtet",
@@ -2564,7 +2571,19 @@
 					"pickModels": "Ein Modell für jede Stufe wählen",
 					"priority": "Priorität {{priority}}",
 					"everyRequest": "Jede Anfrage",
-					"withCondition": "Mit Bedingung"
+					"withCondition": "Mit Bedingung",
+					"type": "Typ",
+					"chained": "Verkettet",
+					"notChained": "Nicht verkettet",
+					"targets": "Ziele",
+					"addTarget": "Ziel hinzufügen",
+					"requestModel": "Modell der Anfrage",
+					"fallbacks": "Fallbacks",
+					"noFallbacks": "Behält die der Anfrage",
+					"targetCount_one": "{{count}} Ziel",
+					"targetCount_other": "{{count}} Ziele",
+					"fallbackCount_one": "{{count}} Fallback",
+					"fallbackCount_other": "{{count}} Fallbacks"
 				},
 				"status": {
 					"offTitle": "Dieser Router ist ausgeschaltet",
@@ -2598,21 +2617,46 @@
 			},
 			"routing": {
 				"description": "Legen Sie fest, welche Anfragen dieser Router übernimmt.",
-				"orderNote": "Routing-Regeln laufen zuerst. Der erste passende Router übernimmt die Anfrage dann so, wie die Regeln sie hinterlassen haben, einschließlich eines von ihnen geänderten Modells oder Anbieters.",
-				"complexityRules": {
-					"title": "Routing-Regeln mit Komplexitätsstufe erkannt",
-					"bodySingle": "Die Routing-Regel <rules/> verwendet <code>complexity_tier</code> und ist aktiviert. Der bisherige Komplexitäts-Router klassifiziert ihre Anfragen, bevor dieser Router es tut, was zu zwei Klassifizierungsläufen für dieselbe Anfrage führt. Das erhöht die Latenz, daher empfehlen wir, diese Regel in die Router-Konfiguration zu verlagern.",
-					"bodyMany": "Die folgenden Routing-Regeln verwenden <code>complexity_tier</code> und sind aktiviert: <rules/>. Der bisherige Komplexitäts-Router klassifiziert ihre Anfragen, bevor dieser Router es tut, was zu zwei Klassifizierungsläufen für dieselbe Anfrage führt. Das erhöht die Latenz, daher empfehlen wir, diese Regeln in die Router-Konfiguration zu verlagern.",
-					"more_one": "{{count}} weitere",
-					"more_other": "{{count}} weitere",
-					"openRules": "Routing-Regeln öffnen",
-					"readMore": "Weitere Informationen lesen"
-				},
 				"everyRequest": "Jede Anfrage im Geltungsbereich",
-				"priorityHelp": "Niedrigere Werte werden innerhalb eines Geltungsbereichs zuerst versucht. Router haben eigene Prioritäten, getrennt von Routing-Regeln.",
-				"priorityInvalid": "Geben Sie eine ganze Zahl von 0 bis 1000 ein.",
+				"priorityHelp": "Niedrigere Werte werden im Bereich zuerst geprüft.",
+				"priorityInvalid": "Geben Sie eine ganze Zahl ab 0 ein.",
 				"conditionLabel": "Bedingung",
-				"conditionHelp": "Leer lassen, um jede Anfrage im Geltungsbereich zu übernehmen. Prüfen Sie das Feld Modell, damit Apps diesen Router per Namen anfordern können. Die Stufe kann hier nicht verwendet werden: Der Router legt sie fest, nachdem er die Anfrage übernommen hat."
+				"conditionHelp": "Leer lassen, um jede Anfrage im Geltungsbereich zu übernehmen. Prüfen Sie das Feld Modell, damit Apps diesen Router per Namen anfordern können. Die Stufe kann hier nicht verwendet werden: Der Router legt sie fest, nachdem er die Anfrage übernommen hat.",
+				"emptyTargetColumn": "Wenn eine Stufe kein Modell hat",
+				"emptyTargetHelp": "Gilt auch, wenn eine Anfrage nicht eingestuft werden kann.",
+				"emptyTarget": {
+					"original_model": "Modell der Anfrage beibehalten",
+					"next_router": "Nächsten Router versuchen"
+				},
+				"chained": "Verkettet",
+				"orderNote": "Router werden vom engsten Bereich an geprüft, dann nach Priorität. Der erste aktive Router, dessen Bedingung zutrifft und der ein Ziel für die Anfrage hat, übernimmt sie."
+			},
+			"columnType": "Typ",
+			"typeClassifier": "Klassifikator · {{classifier}}",
+			"mode": {
+				"label": "Router-Typ",
+				"conditional": {
+					"title": "Bedingt",
+					"description": "Jede Anfrage, auf die eine Bedingung zutrifft, an die gewählten Ziele senden, mit Gewichtungen, festen Schlüsseln und Fallbacks. Was eine Routing-Regel tat."
+				},
+				"classifier": {
+					"title": "Klassifikator",
+					"description": "Jede Anfrage als einfach, mittel oder komplex einstufen und jede Stufe an ihr eigenes Modell senden."
+				}
+			},
+			"conditional": {
+				"enabledLabel": "Router aktivieren",
+				"enabledHelp": "Nur aktivierte Router übernehmen Anfragen.",
+				"chainLabel": "Router verketten",
+				"chainHelp": "Nachdem dieser Router ein Ziel angewendet hat, die Router erneut mit dem gewählten Anbieter und Modell prüfen, z. B. erst einen Alias auflösen und dann nach dem echten Namen routen.",
+				"priorityPlaceholder": "Nach den anderen im selben Bereich",
+				"priorityHelp": "Niedrigere Werte werden im Bereich zuerst geprüft (0 zuerst).",
+				"conditionHelp": "Anfragen nach Modell, Anbieter, Headern, Parametern und Nutzung abgleichen. Leer lassen, um jede Anfrage im Bereich zu übernehmen.",
+				"scopeEntityRequired": "Wählen Sie, für wen dieser Router gilt.",
+				"ttftNoFallbackWarning": "Dieser Router hat keine Fallbacks, daher greift die Grenze nur, wenn die Anfrage eigene mitbringt.",
+				"routingDescription": "Welche Anfragen dieser Router übernimmt und wohin er sie sendet.",
+				"saved": "Routing gespeichert",
+				"saveFailed": "Routing konnte nicht gespeichert werden: {{error}}"
 			}
 		}
 	},

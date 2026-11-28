@@ -1,4 +1,4 @@
-import { isRouterConfigured } from "@/app/workspace/complexity-router/formSchema";
+import { isRouterConfigured } from "./classifierFormSchema";
 import { toneClass } from "@/app/workspace/logs/views/metricStrip";
 import { formatPctChange, type MetricsState } from "@/app/workspace/logs/views/metricStrip.utils";
 import { Fact, FactStrip } from "@/components/factStrip";
@@ -7,7 +7,14 @@ import { SetupChecklist, type SetupChecklistItem } from "@/components/setupCheck
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getLocale } from "@/lib/i18n";
-import { COMPLEXITY_TIER_VALUES, DEFAULT_DECISION_CONFIG, ModelRouter, TIER_PHRASE_LIST_DEFINITIONS } from "@/lib/types/complexityRouter";
+import {
+	COMPLEXITY_TIER_VALUES,
+	DEFAULT_DECISION_CONFIG,
+	isConditionalRouter,
+	ModelRouter,
+	TIER_PHRASE_LIST_DEFINITIONS,
+} from "@/lib/types/complexityRouter";
+import { normalizeFallback } from "@/lib/utils/routingRules";
 import { getScopeLabel } from "@/lib/utils/labels";
 import { COMPACT_NUMBER_FORMAT, formatCompactNumber, formatCurrencyNumber } from "@/lib/utils/numbers";
 import { TIME_PERIODS } from "@/lib/utils/timeRange";
@@ -123,7 +130,9 @@ export function OverviewTab({ router, traffic, trafficState, trafficFilter, onNa
 	const requests = traffic?.requests ?? 0;
 	const cost = traffic?.cost ?? 0;
 	const metricState = trafficState;
-	const tiers = useRouterTierSplit(router.id, trafficFilter.window);
+	const conditional = isConditionalRouter(router);
+	// A conditional router classifies nothing, so it has no tier split.
+	const tiers = useRouterTierSplit(router.id, trafficFilter.window, conditional);
 	const periodLabel = trafficPeriodLabel(trafficFilter.selection, tc, trafficFilter.timezone);
 	const tierLine = tiers
 		?.map((entry) => t("metrics.tierCount", { tier: tcpx(TIER_LABEL_KEYS[entry.tier]), requests: formatCompactNumber(entry.requests) }))
@@ -134,24 +143,42 @@ export function OverviewTab({ router, traffic, trafficState, trafficFilter, onNa
 
 	// What the router still needs configured, as a project's checklist lists
 	// only configuration; turning it on is the "off" status line's button below.
-	const steps: SetupChecklistItem[] = [
-		{
-			key: "classifier",
-			title: t("setup.classifier"),
-			detail: configured ? `${classifier.name} · ${tierNames}` : t("setup.classifierPending"),
-			done: configured,
-			actionLabel: tc("edit"),
-			onAction: () => onNavigate("configuration"),
-		},
-		{
-			key: "models",
-			title: t("facts.pickModels"),
-			detail: modelsSet === COMPLEXITY_TIER_VALUES.length ? t("setup.modelsDone") : t("setup.modelsPending"),
-			done: modelsSet === COMPLEXITY_TIER_VALUES.length,
-			actionLabel: t("setup.pickModels"),
-			onAction: () => onNavigate("models"),
-		},
-	];
+	// A conditional router needs only a target.
+	const targetNames = Array.from(
+		new Set((router.targets ?? []).map((target) => target.model || target.provider || t("facts.requestModel"))),
+	);
+	const fallbackNames = (router.fallbacks ?? [])
+		.map(normalizeFallback)
+		.map((fallback) => [fallback.provider, fallback.model].filter(Boolean).join("/"));
+	const steps: SetupChecklistItem[] = conditional
+		? [
+				{
+					key: "targets",
+					title: t("setup.targets"),
+					detail: targetNames.length > 0 ? t("setup.targetsDone") : t("setup.targetsPending"),
+					done: targetNames.length > 0,
+					actionLabel: tc("edit"),
+					onAction: () => onNavigate("routing"),
+				},
+			]
+		: [
+				{
+					key: "classifier",
+					title: t("setup.classifier"),
+					detail: configured ? `${classifier.name} · ${tierNames}` : t("setup.classifierPending"),
+					done: configured,
+					actionLabel: tc("edit"),
+					onAction: () => onNavigate("configuration"),
+				},
+				{
+					key: "models",
+					title: t("facts.pickModels"),
+					detail: modelsSet === COMPLEXITY_TIER_VALUES.length ? t("setup.modelsDone") : t("setup.modelsPending"),
+					done: modelsSet === COMPLEXITY_TIER_VALUES.length,
+					actionLabel: t("setup.pickModels"),
+					onAction: () => onNavigate("models"),
+				},
+			];
 	const done = steps.filter((step) => step.done).length;
 	const setupComplete = steps.every((step) => step.done);
 
@@ -225,43 +252,77 @@ export function OverviewTab({ router, traffic, trafficState, trafficFilter, onNa
 				/>
 			)}
 
-			<FactStrip className="lg:grid-cols-4" testId="model-router-facts">
-				<Fact
-					label={tcpx("stepClassifier")}
-					value={classifier.name}
-					sub={classifier.model || t("facts.notConfigured")}
-					dim={!configured}
-					onClick={() => onNavigate("configuration")}
-					testId="model-router-fact-classifier"
-				/>
-				<Fact
-					label={t("facts.tiers")}
-					value={tierNames}
-					sub={router.session?.enabled ? t("facts.sessionOn") : t("facts.sessionOff")}
-					onClick={() => onNavigate("configuration")}
-					testId="model-router-fact-tiers"
-				/>
-				<Fact
-					label={tmr("tabs.models")}
-					value={t("facts.modelsSet", { count: modelCount(router), tiers: modelsSet })}
-					sub={
-						modelsSet === 0
-							? t("facts.pickModels")
-							: Array.from(new Set((router.targets ?? []).map((target) => target.model || target.provider))).join(", ")
-					}
-					dim={modelsSet === 0}
-					onClick={() => onNavigate("models")}
-					testId="model-router-fact-models"
-				/>
-				<Fact
-					label={tmr("tabs.routing")}
-					value={t("facts.priority", { priority: routing.priority })}
-					sub={`${getScopeLabel(routing.scope)} · ${routing.cel_expression ? t("facts.withCondition") : t("facts.everyRequest")}`}
-					dim={!routing.enabled}
-					onClick={() => onNavigate("routing")}
-					testId="model-router-fact-routing"
-				/>
-			</FactStrip>
+			{conditional ? (
+				<FactStrip className="lg:grid-cols-4" testId="model-router-facts">
+					<Fact
+						label={t("facts.type")}
+						value={tmr("mode.conditional.title")}
+						sub={routing.chain ? t("facts.chained") : t("facts.notChained")}
+						testId="model-router-fact-type"
+					/>
+					<Fact
+						label={t("facts.targets")}
+						value={t("facts.targetCount", { count: router.targets?.length ?? 0 })}
+						sub={targetNames.join(", ") || t("facts.addTarget")}
+						dim={targetNames.length === 0}
+						onClick={() => onNavigate("routing")}
+						testId="model-router-fact-targets"
+					/>
+					<Fact
+						label={t("facts.fallbacks")}
+						value={t("facts.fallbackCount", { count: fallbackNames.length })}
+						sub={fallbackNames.join(", ") || t("facts.noFallbacks")}
+						onClick={() => onNavigate("routing")}
+						testId="model-router-fact-fallbacks"
+					/>
+					<Fact
+						label={tmr("tabs.routing")}
+						value={t("facts.priority", { priority: routing.priority })}
+						sub={`${getScopeLabel(routing.scope)} · ${routing.cel_expression ? t("facts.withCondition") : t("facts.everyRequest")}`}
+						dim={!routing.enabled}
+						onClick={() => onNavigate("routing")}
+						testId="model-router-fact-routing"
+					/>
+				</FactStrip>
+			) : (
+				<FactStrip className="lg:grid-cols-4" testId="model-router-facts">
+					<Fact
+						label={tcpx("stepClassifier")}
+						value={classifier.name}
+						sub={classifier.model || t("facts.notConfigured")}
+						dim={!configured}
+						onClick={() => onNavigate("configuration")}
+						testId="model-router-fact-classifier"
+					/>
+					<Fact
+						label={t("facts.tiers")}
+						value={tierNames}
+						sub={router.session?.enabled ? t("facts.sessionOn") : t("facts.sessionOff")}
+						onClick={() => onNavigate("configuration")}
+						testId="model-router-fact-tiers"
+					/>
+					<Fact
+						label={tmr("tabs.models")}
+						value={t("facts.modelsSet", { count: modelCount(router), tiers: modelsSet })}
+						sub={
+							modelsSet === 0
+								? t("facts.pickModels")
+								: Array.from(new Set((router.targets ?? []).map((target) => target.model || target.provider))).join(", ")
+						}
+						dim={modelsSet === 0}
+						onClick={() => onNavigate("models")}
+						testId="model-router-fact-models"
+					/>
+					<Fact
+						label={tmr("tabs.routing")}
+						value={t("facts.priority", { priority: routing.priority })}
+						sub={`${getScopeLabel(routing.scope)} · ${routing.cel_expression ? t("facts.withCondition") : t("facts.everyRequest")}`}
+						dim={!routing.enabled}
+						onClick={() => onNavigate("routing")}
+						testId="model-router-fact-routing"
+					/>
+				</FactStrip>
+			)}
 
 			<Card className="gap-0 rounded-sm p-0 shadow-none" data-testid="model-router-status">
 				<div className="flex items-center gap-3 px-4 py-3">
@@ -279,7 +340,7 @@ export function OverviewTab({ router, traffic, trafficState, trafficFilter, onNa
 							type="button"
 							size="sm"
 							className="h-7 shrink-0 text-xs"
-							onClick={onTurnOn}
+							onClick={conditional ? () => onNavigate("routing") : onTurnOn}
 							data-testid="model-router-status-turn-on-button"
 						>
 							{t("status.turnOn")}

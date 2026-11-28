@@ -9,12 +9,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { getLocale } from "@/lib/i18n";
 import { getErrorMessage } from "@/lib/store";
 import { useDeleteModelRouterMutation, useGetModelRoutersQuery, useSetModelRouterRoutingMutation } from "@/lib/store/apis/governanceApi";
-import { ModelRouter } from "@/lib/types/complexityRouter";
+import { isConditionalRouter, ModelRouter } from "@/lib/types/complexityRouter";
 import { getScopeLabel } from "@/lib/utils/labels";
 import { showLoadError } from "@/lib/utils/loadError";
 import { getPriorityBadgeClass } from "@/lib/utils/routingRules";
 import { RbacOperation, RbacResource, useRbac } from "@enterprise/lib";
-import { Plus, Search } from "lucide-react";
+import { GitBranch, Plus, Search } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { parseAsString, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -118,6 +119,13 @@ export function RoutersTable({ traffic, trafficFilter, onOpenRouter, onCreate }:
 				</div>
 				<div className="flex items-center gap-2 sm:ml-auto">
 					<TrafficPeriodPicker filter={trafficFilter} testId="model-routers-filter-daterange" />
+					{/* The label is hidden below sm, so the name is carried on the control itself. */}
+					<Button asChild variant="outline" className="h-9 gap-2" data-testid="model-routers-tree-button">
+						<Link to="/workspace/model-routers/tree" aria-label={trouting("viewTreeAria")}>
+							<GitBranch className="size-4" />
+							<span className="hidden sm:inline">{trouting("viewTree")}</span>
+						</Link>
+					</Button>
 					{canCreate && (
 						<Button type="button" className="h-9" onClick={onCreate} data-testid="model-router-create-button">
 							<Plus className="size-4" />
@@ -134,7 +142,7 @@ export function RoutersTable({ traffic, trafficFilter, onOpenRouter, onCreate }:
 					<TableHeader className="bg-muted sticky top-0 z-10">
 						<TableRow className="bg-muted/50">
 							<TableHead className="w-[24%] font-semibold">{t("columnName")}</TableHead>
-							<TableHead className="w-[26%] font-semibold">{tcpx("stepClassifier")}</TableHead>
+							<TableHead className="w-[26%] font-semibold">{t("columnType")}</TableHead>
 							<TableHead className="w-[15%] font-semibold">{trouting("scope")}</TableHead>
 							<TableHead className="w-[11%] text-right font-semibold">{trouting("priority")}</TableHead>
 							<TableHead className="w-[14%] text-right font-semibold">{t("columnRequests")}</TableHead>
@@ -181,11 +189,20 @@ export function RoutersTable({ traffic, trafficFilter, onOpenRouter, onCreate }:
 												)}
 											</div>
 										</TableCell>
-										<TableCell>
-											<div className="flex flex-col gap-0.5">
-												<span>{classifier.name}</span>
-												<span className="text-muted-foreground text-xs">{classifier.model || t("overview.facts.notConfigured")}</span>
-											</div>
+										<TableCell data-testid={`model-router-row-${router.id}-type`}>
+											{isConditionalRouter(router) ? (
+												<div className="flex flex-col gap-0.5">
+													<span>{t("mode.conditional.title")}</span>
+													<span className="text-muted-foreground text-xs">
+														{t("overview.facts.targetCount", { count: router.targets?.length ?? 0 })}
+													</span>
+												</div>
+											) : (
+												<div className="flex flex-col gap-0.5">
+													<span>{t("typeClassifier", { classifier: classifier.name })}</span>
+													<span className="text-muted-foreground text-xs">{classifier.model || t("overview.facts.notConfigured")}</span>
+												</div>
+											)}
 										</TableCell>
 										<TableCell>
 											<Badge variant="secondary">{getScopeLabel(router.routing.scope)}</Badge>

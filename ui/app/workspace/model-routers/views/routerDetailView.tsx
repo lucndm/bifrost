@@ -7,9 +7,9 @@ import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { FEATURE_FLAGS } from "@/lib/constants/featureFlags";
 import { getErrorMessage } from "@/lib/store";
 import { useDeleteModelRouterMutation, useGetModelRouterQuery, useUpdateModelRouterMutation } from "@/lib/store/apis/governanceApi";
-import { MAX_SEMANTIC_PHRASES } from "@/lib/types/complexityRouter";
-import SuggestionsDraftBar from "@/app/workspace/complexity-router/views/suggestionsDraftBar";
-import SuggestionsTab, { suggestionsViewParser } from "@/app/workspace/complexity-router/views/suggestionsTab";
+import { isConditionalRouter, MAX_SEMANTIC_PHRASES } from "@/lib/types/complexityRouter";
+import SuggestionsDraftBar from "./suggestionsDraftBar";
+import SuggestionsTab, { suggestionsViewParser } from "./suggestionsTab";
 import { RbacOperation, RbacResource, useRbac } from "@enterprise/lib";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, MoreHorizontal, Pencil, ScrollText, Trash2 } from "lucide-react";
@@ -24,6 +24,7 @@ import { modelCount, OverviewTab } from "./overviewTab";
 import { RouterConfigurationSheets } from "./routerConfigurationEditor";
 import { RouterSheet } from "./routerSheet";
 import { RoutingTab } from "./routingTab";
+import { ConditionalRoutingTab } from "./conditionalRoutingTab";
 import { useRouterConfigForm } from "./useRouterConfigForm";
 import { TrafficPeriodPicker } from "./trafficPeriodPicker";
 import { type RouterTrafficRead, type TrafficFilter, trafficLogsSearch } from "./useRouterTraffic";
@@ -114,10 +115,15 @@ export default function RouterDetailView({ routerId, traffic, trafficFilter, onB
 		);
 	}
 
-	const showSuggestions = suggestionsFlagOn && config.live.classifier === "semantic";
+	// A conditional router has no classifier: its page is an overview and its
+	// routing, as a routing rule's was.
+	const conditional = isConditionalRouter(data);
+	const showSuggestions = !conditional && suggestionsFlagOn && config.live.classifier === "semantic";
 	// Suggestions only serve the semantic classifier, and only show with their
-	// flag on, so a link to them otherwise lands on the router's overview.
-	const currentTab: RouterTab = tab === "suggestions" && !showSuggestions ? "overview" : tab;
+	// flag on, and a conditional router has only two tabs, so a link to another
+	// tab lands on the router's overview.
+	const currentTab: RouterTab =
+		(tab === "suggestions" && !showSuggestions) || (conditional && tab !== "overview" && tab !== "routing") ? "overview" : tab;
 
 	const confirmDelete = () => {
 		deleteRouter(routerId)
@@ -147,16 +153,20 @@ export default function RouterDetailView({ routerId, traffic, trafficFilter, onB
 							<TabsTrigger value="overview" data-testid="model-router-tab-overview">
 								{tmr("tabs.overview")}
 							</TabsTrigger>
-							<TabsTrigger value="configuration" data-testid="model-router-tab-configuration">
-								{tmr("wizard.configuration")}
-								{config.derived.isDirty && (
-									<span className="ml-1.5 size-1.5 rounded-full bg-amber-500" role="status" aria-label={tmr("tabs.unsaved")} />
-								)}
-							</TabsTrigger>
-							<TabsTrigger value="models" data-testid="model-router-tab-models">
-								{tmr("tabs.models")}
-								<TabCount>{modelCount(data)}</TabCount>
-							</TabsTrigger>
+							{!conditional && (
+								<TabsTrigger value="configuration" data-testid="model-router-tab-configuration">
+									{tmr("wizard.configuration")}
+									{config.derived.isDirty && (
+										<span className="ml-1.5 size-1.5 rounded-full bg-amber-500" role="status" aria-label={tmr("tabs.unsaved")} />
+									)}
+								</TabsTrigger>
+							)}
+							{!conditional && (
+								<TabsTrigger value="models" data-testid="model-router-tab-models">
+									{tmr("tabs.models")}
+									<TabCount>{modelCount(data)}</TabCount>
+								</TabsTrigger>
+							)}
 							<TabsTrigger value="routing" data-testid="model-router-tab-routing">
 								{tmr("tabs.routing")}
 							</TabsTrigger>
@@ -238,7 +248,12 @@ export default function RouterDetailView({ routerId, traffic, trafficFilter, onB
 					<ModelsTab router={data} canUpdate={canUpdate} providers={config.providers.all} keys={config.providers.keys} />
 				</TabsContent>
 				<TabsContent value="routing" className="flex min-h-0 flex-col overflow-hidden">
-					<RoutingTab router={data} canUpdate={canUpdate} onEdit={() => setSheet({ turnOn: false })} />
+					{conditional ? (
+						// Keyed by the saved router, so a save elsewhere restarts the form from it.
+						<ConditionalRoutingTab key={JSON.stringify([data.routing, data.targets, data.fallbacks])} router={data} canUpdate={canUpdate} />
+					) : (
+						<RoutingTab router={data} canUpdate={canUpdate} onEdit={() => setSheet({ turnOn: false })} />
+					)}
 				</TabsContent>
 				{showSuggestions && (
 					<TabsContent value="suggestions" className="custom-scrollbar flex min-h-0 flex-col overflow-y-auto">

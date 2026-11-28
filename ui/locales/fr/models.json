@@ -1711,7 +1711,7 @@
 		"newRuleAria": "Ajouter une règle de routage",
 		"createFirstAria": "Créez votre première règle de routage",
 		"viewTree": "Afficher l'arborescence",
-		"viewTreeAria": "Afficher l'arborescence des règles de routage",
+		"viewTreeAria": "Voir l'arbre de routage",
 		"createTitle": "Créer une nouvelle règle de routage",
 		"editTitle": "Modifier la règle de routage",
 		"saveRule": "Enregistrer la règle",
@@ -1762,12 +1762,12 @@
 		"entries": "entrées",
 		"treeTitle": "Arbre de routage",
 		"treeEmpty": "Aucune règle de routage à afficher",
-		"treeLoadFailed": "Échec du chargement des règles de routage",
+		"treeLoadFailed": "Impossible de charger les routeurs",
 		"treeNeedsLargerScreen": "L’arbre de routage nécessite un écran plus grand",
 		"rulesSubtitle": "Gérez les règles de routage basées sur CEL pour un routage intelligent des requêtes entre fournisseurs",
 		"complexitySubtitle": "Ajustez la façon dont les requêtes entrantes sont classées en quatre niveaux. Les seuils et les listes de mots-clés alimentent le champ complexity_tier que les règles de routage peuvent cibler.",
 		"complexityDocs": "Documentation",
-		"noRulesDisplay": "Aucune règle de routage à afficher",
+		"noRulesDisplay": "Aucun routeur à afficher",
 		"searchAria": "Rechercher des règles de routage par nom",
 		"deleteConfirm": "Êtes-vous sûr de vouloir supprimer \"{{name}}\" ? Cette action est irréversible.",
 		"complexityLoadFailed": "Impossible de charger la configuration du routeur de complexité.",
@@ -2386,8 +2386,8 @@
 		"chainRuleTooltip": "Dès que cette règle correspond, les règles de routage sont réévaluées en utilisant le fournisseur/modèle résolu comme nouveau contexte.",
 		"disabled": "Désactivé",
 		"backToRules": "Retour aux règles",
-		"viewRoutingRules": "Afficher les règles de routage",
-		"mobileHelp": "Utilisez la liste des règles de routage pour consulter et modifier les règles sur mobile.",
+		"viewRoutingRules": "Voir les routeurs",
+		"mobileHelp": "Sur mobile, utilisez la liste des routeurs pour les consulter et les modifier.",
 		"searchConditions": "Rechercher des conditions ou des règles…",
 		"resetLayout": "Réinitialiser la disposition",
 		"resetLayoutTitle": "Rétablir la disposition par défaut",
@@ -2411,7 +2411,7 @@
 		"passthroughOriginal": "fournisseur et modèle d’origine",
 		"treeTargetCount_one": "{{count}} cible",
 		"treeTargetCount_other": "{{count}} cibles",
-		"treeChainRuleHelp": "Règle en chaîne : le fournisseur/modèle résolu est réinjecté comme nouvelle entrée et toute la chaîne de portées est réévaluée.",
+		"treeChainRuleHelp": "Routeur chaîné : le fournisseur/modèle résolu devient la nouvelle entrée et toute la chaîne de portées est réévaluée.",
 		"treeResolvedTarget": "Cible résolue (nouvelle entrée)",
 		"treePriority": "Priorité {{value}}",
 		"actionsAria": "Actions pour la règle de routage {{name}}",
@@ -2534,7 +2534,11 @@
 				"classifier": "Classificateur",
 				"classifierDescription": "Choisissez comment un niveau de complexité est attribué à chaque requête.",
 				"configuration": "Configuration",
-				"configurationDescription": "Ce sur quoi s’appuie le classificateur. Vous pourrez tout modifier plus tard."
+				"configurationDescription": "Ce sur quoi s’appuie le classificateur. Vous pourrez tout modifier plus tard.",
+				"mode": "Type",
+				"modeDescription": "Choisissez comment ce routeur décide où va une requête.",
+				"routing": "Routage",
+				"routingDescription": "Quelles requêtes il prend et où elles vont. Vous pourrez tout modifier plus tard."
 			},
 			"overview": {
 				"metrics": {
@@ -2552,7 +2556,10 @@
 					"classifierPending": "Configurez le classificateur pour que le routeur puisse trier les requêtes.",
 					"modelsDone": "Chaque niveau a un modèle.",
 					"modelsPending": "Un niveau sans modèle conserve le modèle demandé par la requête.",
-					"pickModels": "Choisir les modèles"
+					"pickModels": "Choisir les modèles",
+					"targets": "Cibles",
+					"targetsDone": "Le routeur a une cible.",
+					"targetsPending": "Ajoutez une cible pour que le routeur puisse router les requêtes."
 				},
 				"facts": {
 					"notConfigured": "Pas encore configuré",
@@ -2564,7 +2571,19 @@
 					"pickModels": "Choisir un modèle pour chaque niveau",
 					"priority": "Priorité {{priority}}",
 					"everyRequest": "Toutes les requêtes",
-					"withCondition": "Avec une condition"
+					"withCondition": "Avec une condition",
+					"type": "Type",
+					"chained": "Chaîné",
+					"notChained": "Non chaîné",
+					"targets": "Cibles",
+					"addTarget": "Ajouter une cible",
+					"requestModel": "Modèle de la requête",
+					"fallbacks": "Solutions de repli",
+					"noFallbacks": "Garde celles de la requête",
+					"targetCount_one": "{{count}} cible",
+					"targetCount_other": "{{count}} cibles",
+					"fallbackCount_one": "{{count}} solution de repli",
+					"fallbackCount_other": "{{count}} solutions de repli"
 				},
 				"status": {
 					"offTitle": "Ce routeur est désactivé",
@@ -2598,21 +2617,46 @@
 			},
 			"routing": {
 				"description": "Choisissez les requêtes que prend ce routeur.",
-				"orderNote": "Les règles de routage s'exécutent en premier. Le premier routeur qui correspond reprend ensuite la requête telle que les règles l'ont laissée, y compris tout modèle ou fournisseur qu'elles ont modifié.",
-				"complexityRules": {
-					"title": "Règles de routage utilisant le niveau de complexité détectées",
-					"bodySingle": "La règle de routage <rules/> utilise <code>complexity_tier</code> et est activée. L'ancien routeur de complexité classifie ses requêtes avant ce routeur, ce qui entraîne deux classifications pour la même requête. Cela ajoute de la latence : nous recommandons de déplacer cette règle dans la configuration du routeur.",
-					"bodyMany": "Les règles de routage suivantes utilisent <code>complexity_tier</code> et sont activées : <rules/>. L'ancien routeur de complexité classifie leurs requêtes avant ce routeur, ce qui entraîne deux classifications pour la même requête. Cela ajoute de la latence : nous recommandons de déplacer ces règles dans la configuration du routeur.",
-					"more_one": "{{count}} autre",
-					"more_other": "{{count}} autres",
-					"openRules": "Ouvrir les règles de routage",
-					"readMore": "En savoir plus"
-				},
 				"everyRequest": "Toutes les requêtes de la portée",
-				"priorityHelp": "La valeur la plus basse est essayée en premier dans une portée. Les routeurs ont leurs propres priorités, distinctes de celles des règles de routage.",
-				"priorityInvalid": "Saisissez un nombre entier de 0 à 1000.",
+				"priorityHelp": "La plus basse est essayée en premier dans une portée.",
+				"priorityInvalid": "Saisissez un nombre entier à partir de 0.",
 				"conditionLabel": "Condition",
-				"conditionHelp": "Laissez vide pour prendre toutes les requêtes de la portée. Testez le champ modèle pour que les applications demandent ce routeur par son nom. Le niveau ne peut pas être utilisé ici : le routeur le décide après avoir pris la requête."
+				"conditionHelp": "Laissez vide pour prendre toutes les requêtes de la portée. Testez le champ modèle pour que les applications demandent ce routeur par son nom. Le niveau ne peut pas être utilisé ici : le routeur le décide après avoir pris la requête.",
+				"emptyTargetColumn": "Quand un niveau n'a pas de modèle",
+				"emptyTargetHelp": "S'applique aussi quand une requête ne peut pas être classée.",
+				"emptyTarget": {
+					"original_model": "Garder le modèle de la requête",
+					"next_router": "Essayer le routeur suivant"
+				},
+				"chained": "Chaîné",
+				"orderNote": "Les routeurs sont essayés de la portée la plus étroite à la plus large, puis par priorité. Le premier routeur activé dont la condition est vraie et qui a une cible pour la requête la prend."
+			},
+			"columnType": "Type",
+			"typeClassifier": "Classificateur · {{classifier}}",
+			"mode": {
+				"label": "Type de routeur",
+				"conditional": {
+					"title": "Conditionnel",
+					"description": "Envoie chaque requête qui correspond à une condition vers les cibles choisies, avec pondérations, clés épinglées et solutions de repli. Ce que faisait une règle de routage."
+				},
+				"classifier": {
+					"title": "Classificateur",
+					"description": "Classe chaque requête comme simple, moyenne ou complexe et envoie chaque niveau vers son propre modèle."
+				}
+			},
+			"conditional": {
+				"enabledLabel": "Activer le routeur",
+				"enabledHelp": "Seuls les routeurs activés prennent des requêtes.",
+				"chainLabel": "Chaîner le routeur",
+				"chainHelp": "Après que ce routeur a appliqué une cible, réévalue les routeurs avec le fournisseur et le modèle choisis, par exemple normaliser d'abord un alias, puis router selon le vrai nom.",
+				"priorityPlaceholder": "Après les autres de sa portée",
+				"priorityHelp": "La plus basse est essayée en premier dans une portée (0 en premier).",
+				"conditionHelp": "Filtre les requêtes par modèle, fournisseur, en-têtes, paramètres et utilisation. Laissez vide pour prendre toutes les requêtes de la portée.",
+				"scopeEntityRequired": "Choisissez à qui ce routeur s'applique.",
+				"ttftNoFallbackWarning": "Ce routeur n'a pas de solution de repli : la limite ne s'applique que si la requête apporte les siennes.",
+				"routingDescription": "Quelles requêtes ce routeur prend et où il les envoie.",
+				"saved": "Routage enregistré",
+				"saveFailed": "Impossible d'enregistrer le routage : {{error}}"
 			}
 		}
 	},
