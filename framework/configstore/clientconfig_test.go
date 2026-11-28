@@ -199,3 +199,30 @@ func TestGenerateClientConfigHashCoversEntityAccessProfileMode(t *testing.T) {
 	require.Equal(t, unset, hash(tables.EntityAccessProfileModeUnion), "union is the default and hashes as unset")
 	require.NotEqual(t, unset, hash(tables.EntityAccessProfileModeIntersect), "intersect is a change")
 }
+
+// TestGeneratePluginHashStarlarkFields pins that a plugin without the custom-plugin fields keeps
+// the hash it had before they existed, and that each of them is a file edit once set.
+func TestGeneratePluginHashStarlarkFields(t *testing.T) {
+	base := tables.TablePlugin{Name: "p", Enabled: true, Path: schemas.Ptr("/p.so"), Version: 1}
+	baseHash, err := GeneratePluginHash(base)
+	require.NoError(t, err)
+	// The hash this row had before the Starlark fields existed, as stored in config_hash.
+	require.Equal(t, "3b3924135ce35d5c16a994ef0ae2d0126f1f76c671d2be6b6e8df1145ce0b14a", baseHash)
+	starlarkType := schemas.CustomPluginTypeStarlark
+	seen := map[string]string{baseHash: "base"}
+	for name, edit := range map[string]func(p *tables.TablePlugin){
+		"type":            func(p *tables.TablePlugin) { p.Type = &starlarkType },
+		"source":          func(p *tables.TablePlugin) { p.Source = schemas.Ptr("x = 1") },
+		"sha256":          func(p *tables.TablePlugin) { p.SHA256 = schemas.Ptr("ab") },
+		"starlark_limits": func(p *tables.TablePlugin) { p.StarlarkLimits = &schemas.StarlarkPluginLimits{MaxSteps: 10} },
+	} {
+		p := base
+		edit(&p)
+		h, err := GeneratePluginHash(p)
+		require.NoError(t, err)
+		if other, dup := seen[h]; dup {
+			t.Fatalf("setting %s hashes like %s", name, other)
+		}
+		seen[h] = name
+	}
+}

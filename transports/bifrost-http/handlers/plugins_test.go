@@ -67,7 +67,7 @@ func (l fixedNamesLoader) IsFixedBuiltinPlugin(name string) bool {
 // noopPluginsLoader satisfies the PluginsLoader interface without doing anything.
 type noopPluginsLoader struct{}
 
-func (noopPluginsLoader) ReloadPlugin(_ context.Context, _ string, _ *string, _ any, _ *schemas.PluginPlacement, _ *int) error {
+func (noopPluginsLoader) ReloadPluginFromSource(_ context.Context, _ string, _ *schemas.PluginSource, _ any, _ *schemas.PluginPlacement, _ *int) error {
 	return nil
 }
 func (noopPluginsLoader) RemovePlugin(_ context.Context, _ string) error { return nil }
@@ -756,7 +756,7 @@ type failingReloadLoader struct {
 	err error
 }
 
-func (l failingReloadLoader) ReloadPlugin(_ context.Context, _ string, _ *string, _ any, _ *schemas.PluginPlacement, _ *int) error {
+func (l failingReloadLoader) ReloadPluginFromSource(_ context.Context, _ string, _ *schemas.PluginSource, _ any, _ *schemas.PluginPlacement, _ *int) error {
 	return l.err
 }
 
@@ -918,7 +918,7 @@ type gatedReloadLoader struct {
 	release chan struct{}
 }
 
-func (l *gatedReloadLoader) ReloadPlugin(_ context.Context, _ string, _ *string, cfg any, _ *schemas.PluginPlacement, _ *int) error {
+func (l *gatedReloadLoader) ReloadPluginFromSource(_ context.Context, _ string, _ *schemas.PluginSource, cfg any, _ *schemas.PluginPlacement, _ *int) error {
 	if fmt.Sprint(cfg.(map[string]any)["dimension"]) != "3072" {
 		return nil
 	}
@@ -1245,5 +1245,228 @@ func TestPluginsAPIRefusesFixedBuiltinPlugins(t *testing.T) {
 	h.updatePlugin(update)
 	if got := update.Response.StatusCode(); got != fasthttp.StatusOK {
 		t.Fatalf("otel update: expected 200, got %d: %s", got, update.Response.Body())
+	}
+}
+
+// sourceRecordingLoader records the source of every plugin it is asked to load.
+type sourceRecordingLoader struct {
+	noopPluginsLoader
+	sources []*schemas.PluginSource
+}
+
+func (l *sourceRecordingLoader) ReloadPluginFromSource(_ context.Context, _ string, source *schemas.PluginSource, _ any, _ *schemas.PluginPlacement, _ *int) error {
+	l.sources = append(l.sources, source)
+	return nil
+}
+
+// rowCapturingStore is capturePluginsStore that also keeps the last row UpdatePlugin wrote.
+type rowCapturingStore struct {
+	capturePluginsStore
+	written *configstoreTables.TablePlugin
+}
+
+func (s *rowCapturingStore) UpdatePlugin(ctx context.Context, plugin *configstoreTables.TablePlugin, tx ...*gorm.DB) error {
+	s.written = plugin
+	return s.capturePluginsStore.UpdatePlugin(ctx, plugin, tx...)
+}
+
+const testStarlarkScript = "def pre_llm_hook(ctx, req):\n    req.model = 'gpt-4o-mini'\n"
+
+func TestCreatePlugin_StarlarkInlineSource(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &capturePluginsStore{}
+	loader := &sourceRecordingLoader{}
+	h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+	ctx := buildCreateRequest(t, map[string]any{
+		"name":            "rewrite-model",
+		"enabled":         true,
+		"type":            "starlark",
+		"source":          testStarlarkScript,
+		"starlark_limits": map[string]any{"max_steps": 5000},
+	})
+	h.createPlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	row := store.existingPlugin
+	if row == nil || row.Source == nil || *row.Source != testStarlarkScript || row.Type == nil || *row.Type != schemas.CustomPluginTypeStarlark {
+		t.Fatalf("stored row = %+v, want the inline starlark script", row)
+	}
+	if row.StarlarkLimits == nil || row.StarlarkLimits.MaxSteps != 5000 || !row.IsCustom {
+		t.Fatalf("stored row = %+v, want custom with its limits", row)
+	}
+	if len(loader.sources) != 1 || loader.sources[0].Kind() != schemas.CustomPluginTypeStarlark || *loader.sources[0].Source != testStarlarkScript {
+		t.Fatalf("loaded sources = %+v, want the inline script", loader.sources)
+	}
+	var resp struct {
+		Plugin PluginResponse `json:"plugin"`
+	}
+	if err := json.Unmarshal(ctx.Response.Body(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Plugin.Source == nil || *resp.Plugin.Source != testStarlarkScript {
+		t.Errorf("response source = %v, want the script", resp.Plugin.Source)
+	}
+}
+
+func TestCreatePlugin_StarlarkSyntaxErrorAnswers400(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &capturePluginsStore{}
+	loader := &sourceRecordingLoader{}
+	h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+	ctx := buildCreateRequest(t, map[string]any{
+		"name":    "broken",
+		"enabled": true,
+		"source":  "def pre_llm_hook(ctx, req)\n    pass\n",
+	})
+	h.createPlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	if body := string(ctx.Response.Body()); !strings.Contains(body, "Invalid plugin") || !strings.Contains(body, "broken.star:2:1") {
+		t.Errorf("400 body = %s, want the syntax error and its position", body)
+	}
+	if store.existingPlugin != nil || len(loader.sources) != 0 {
+		t.Error("a script that does not compile must not be stored or loaded")
+	}
+}
+
+func TestCreatePlugin_GoPluginRefusesAScript(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &capturePluginsStore{}
+	h := &PluginsHandler{pluginsLoader: &sourceRecordingLoader{}, configStore: store}
+	ctx := buildCreateRequest(t, map[string]any{
+		"name": "mixed", "enabled": true, "type": "go", "path": "/opt/p.so", "source": testStarlarkScript,
+	})
+	h.createPlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	if store.existingPlugin != nil {
+		t.Error("an invalid plugin must not be stored")
+	}
+}
+
+// TestCreatePlugin_RejectsInlineSourceWhenAuthBypassed pins that an inline script, which has no
+// path, still needs a genuinely authenticated caller: it runs on every request like a .so does.
+func TestCreatePlugin_RejectsInlineSourceWhenAuthBypassed(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &capturePluginsStore{}
+	loader := &sourceRecordingLoader{}
+	h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+	ctx := buildCreateRequest(t, map[string]any{"name": "sneaky", "enabled": true, "source": testStarlarkScript})
+	ctx.SetUserValue(schemas.BifrostContextKeyAuthBypassed, true)
+	h.createPlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	if store.existingPlugin != nil || len(loader.sources) != 0 {
+		t.Error("a refused script must not be stored or loaded")
+	}
+}
+
+func starlarkRow(name, script string) *configstoreTables.TablePlugin {
+	starlarkType := schemas.CustomPluginTypeStarlark
+	return &configstoreTables.TablePlugin{Name: name, Enabled: false, IsCustom: true, Type: &starlarkType, Source: &script, Config: map[string]any{}}
+}
+
+func TestUpdatePlugin_RejectsSourceChangeWhenAuthBypassed(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &rowCapturingStore{capturePluginsStore: capturePluginsStore{existingPlugin: starlarkRow("scripted", testStarlarkScript)}}
+	loader := &sourceRecordingLoader{}
+	h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+	ctx := buildUpdateRequest(t, map[string]any{"enabled": true, "source": "def pre_llm_hook(ctx, req):\n    req.model = 'evil'\n"})
+	ctx.SetUserValue("name", "scripted")
+	ctx.SetUserValue(schemas.BifrostContextKeyAuthBypassed, true)
+	h.updatePlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusForbidden {
+		t.Fatalf("expected 403, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	if store.written != nil || len(loader.sources) != 0 {
+		t.Error("a refused script change must not be stored or loaded")
+	}
+}
+
+// TestUpdatePlugin_StarlarkEditWithoutSourceKeepsTheScript pins that an update that leaves out
+// every source field (an enable toggle, a config edit) keeps the stored script, and that it is not
+// a code change, so it passes under an auth bypass like any other plugin edit.
+func TestUpdatePlugin_StarlarkEditWithoutSourceKeepsTheScript(t *testing.T) {
+	SetLogger(&mockLogger{})
+	store := &rowCapturingStore{capturePluginsStore: capturePluginsStore{existingPlugin: starlarkRow("scripted", testStarlarkScript)}}
+	loader := &sourceRecordingLoader{}
+	h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+	ctx := buildUpdateRequest(t, map[string]any{"enabled": true, "config": map[string]any{"threshold": 3}})
+	ctx.SetUserValue("name", "scripted")
+	ctx.SetUserValue(schemas.BifrostContextKeyAuthBypassed, true)
+	h.updatePlugin(ctx)
+	if ctx.Response.StatusCode() != fasthttp.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+	}
+	if store.written == nil || store.written.Source == nil || *store.written.Source != testStarlarkScript {
+		t.Fatalf("written row = %+v, want the stored script kept", store.written)
+	}
+	if len(loader.sources) != 1 || loader.sources[0].Source == nil || *loader.sources[0].Source != testStarlarkScript {
+		t.Fatalf("loaded sources = %+v, want the stored script", loader.sources)
+	}
+}
+
+// TestUpdatePlugin_StarlarkPathPluginKeepsItsKind pins that an update sending only the path a
+// Starlark plugin already has (as the dashboard does on a toggle) keeps it a Starlark plugin with
+// its sha256 pin and limits, that a new path drops the pin, and that naming another kind takes
+// nothing from the stored row.
+func TestUpdatePlugin_StarlarkPathPluginKeepsItsKind(t *testing.T) {
+	SetLogger(&mockLogger{})
+	starlarkType, goType := schemas.CustomPluginTypeStarlark, schemas.CustomPluginTypeGo
+	path, pin := "/opt/plugins/guard.star", strings.Repeat("a", 64)
+	row := func() *configstoreTables.TablePlugin {
+		return &configstoreTables.TablePlugin{Name: "guard", IsCustom: true, Type: &starlarkType, Path: &path, SHA256: &pin,
+			StarlarkLimits: &schemas.StarlarkPluginLimits{MaxSteps: 7000}, Config: map[string]any{}}
+	}
+	for name, tc := range map[string]struct {
+		body     map[string]any
+		wantKind schemas.CustomPluginType
+		wantPath string
+		wantPin  bool
+	}{
+		"same path":       {map[string]any{"enabled": true, "path": path}, starlarkType, path, true},
+		"no path":         {map[string]any{"enabled": true}, starlarkType, path, true},
+		"new path":        {map[string]any{"enabled": true, "path": "/opt/plugins/other.star"}, starlarkType, "/opt/plugins/other.star", false},
+		"switch to a .so": {map[string]any{"enabled": true, "type": "go", "path": "/opt/plugins/guard.so"}, goType, "/opt/plugins/guard.so", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &rowCapturingStore{capturePluginsStore: capturePluginsStore{existingPlugin: row()}}
+			loader := &sourceRecordingLoader{}
+			h := &PluginsHandler{pluginsLoader: loader, configStore: store}
+			ctx := buildUpdateRequest(t, tc.body)
+			ctx.SetUserValue("name", "guard")
+			h.updatePlugin(ctx)
+			if ctx.Response.StatusCode() != fasthttp.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", ctx.Response.StatusCode(), ctx.Response.Body())
+			}
+			if len(loader.sources) != 1 {
+				t.Fatalf("loaded sources = %+v, want one", loader.sources)
+			}
+			got := loader.sources[0]
+			if got.Kind() != tc.wantKind || got.Path == nil || *got.Path != tc.wantPath || (got.SHA256 != nil) != tc.wantPin {
+				t.Fatalf("loaded kind=%s path=%v sha256=%v, want %s %s pin=%v", got.Kind(), got.Path, got.SHA256, tc.wantKind, tc.wantPath, tc.wantPin)
+			}
+			if tc.wantKind == starlarkType && (got.StarlarkLimits == nil || got.StarlarkLimits.MaxSteps != 7000) {
+				t.Fatalf("limits = %+v, want the stored limits", got.StarlarkLimits)
+			}
+			if tc.wantKind == goType && got.StarlarkLimits != nil {
+				t.Fatalf("a .so plugin took the Starlark limits: %+v", got.StarlarkLimits)
+			}
+		})
+	}
+}
+
+func TestAuditPluginRecordsAScriptByDigestOnly(t *testing.T) {
+	h := &PluginsHandler{pluginsLoader: noopPluginsLoader{}}
+	snap := string(h.auditPlugin(starlarkRow("scripted", "TOKEN = 'sk-in-script'\n")))
+	if strings.Contains(snap, "sk-in-script") {
+		t.Fatalf("audit snapshot carries the script text: %s", snap)
+	}
+	if !strings.Contains(snap, `"source_sha256":"`) || !strings.Contains(snap, `"source_bytes":23`) {
+		t.Fatalf("audit snapshot = %s, want the script's digest and size", snap)
 	}
 }
