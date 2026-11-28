@@ -258,3 +258,28 @@ func BenchmarkCallArmedThread(b *testing.B) {
 		}
 	}
 }
+
+func TestConversionCustomToGo(t *testing.T) {
+	marker := starlark.String("host")
+	opts := &ConversionOptions{Subject: "test", ToGo: func(v starlark.Value) (interface{}, int, bool, error) {
+		if _, ok := v.(*starlark.Builtin); ok {
+			return "builtin", len("builtin"), true, nil
+		}
+		return nil, 0, false, nil
+	}}
+	host := starlark.NewBuiltin(string(marker), func(*starlark.Thread, *starlark.Builtin, starlark.Tuple, []starlark.Tuple) (starlark.Value, error) {
+		return starlark.None, nil
+	})
+	c := NewConversion(NewThread("convert", 0, 0), 1<<20, 16, opts)
+	got, err := c.ToGo(starlark.NewList([]starlark.Value{host}), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, []interface{}{"builtin"}) {
+		t.Fatalf("got %#v", got)
+	}
+	c = NewConversion(NewThread("convert", 0, 0), 1<<20, 16, &ConversionOptions{Subject: "test"})
+	if _, err := c.ToGo(host, 0); err == nil || !strings.Contains(err.Error(), "unsupported test value type") {
+		t.Fatalf("got %v", err)
+	}
+}

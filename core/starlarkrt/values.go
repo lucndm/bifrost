@@ -33,11 +33,17 @@ type Conversion struct {
 	options   *ConversionOptions
 }
 
+// ToGoFunc converts a Starlark value ToGo has no case for, typically a host-defined value,
+// returning its JSON-shaped Go form and the number of encoded bytes it stands for, which the
+// conversion charges. It reports false when it does not handle v either.
+type ToGoFunc func(v starlark.Value) (value interface{}, encodedBytes int, ok bool, err error)
+
 // ConversionOptions describe the caller of a conversion. They are meant to be a package-level
 // value shared by every conversion of that caller.
 type ConversionOptions struct {
 	Subject string     // names the caller in error messages, e.g. "code mode"
 	FromGo  FromGoFunc // optional, for caller-specific Go types
+	ToGo    ToGoFunc   // optional, for caller-specific Starlark values
 }
 
 // NewConversion returns a conversion that may produce at most maxValueBytes of encoded value,
@@ -191,6 +197,15 @@ func (c *Conversion) ToGo(v starlark.Value, depth int) (interface{}, error) {
 		}
 		return result, nil
 	default:
+		if c.options.ToGo != nil {
+			value, encodedBytes, ok, err := c.options.ToGo(v)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				return value, c.reserve(encodedBytes + 2)
+			}
+		}
 		return nil, fmt.Errorf("unsupported %s value type %s; return JSON-compatible values", c.options.Subject, v.Type())
 	}
 }
