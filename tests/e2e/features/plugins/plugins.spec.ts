@@ -2,6 +2,7 @@ import { expect, test } from '../../core/fixtures/base.fixture'
 import { createPluginData } from './plugins.data'
 import { ensureTestPluginExists } from './plugins-test-helper'
 import { expectListLoadError } from '../../core/utils/test-helpers'
+import type { PluginsPage } from './pages/plugins.page'
 
 // Track created plugins for cleanup
 const createdPlugins: string[] = []
@@ -367,6 +368,115 @@ test.describe('Plugins', () => {
       } else {
         await expect(errorToast).toBeVisible()
       }
+    })
+  })
+
+  test.describe('Starlark plugins', () => {
+    const brokenScript = 'def pre_llm_hook(ctx, req)\n    pass\n'
+    const editedScript =
+      'def pre_llm_hook(ctx, req):\n    params = req.params\n    if params != None:\n        params.temperature = 0.3\n'
+
+    async function getStoredPlugin(pluginsPage: PluginsPage, name: string) {
+      return pluginsPage.page.request.get(`/api/plugins/${name}`)
+    }
+
+    async function installStarterPlugin(pluginsPage: PluginsPage, name: string) {
+      await pluginsPage.openStarlarkInstallSheet(name)
+      expect(await pluginsPage.getStarlarkScript()).toContain('def pre_llm_hook(ctx, req):')
+      await pluginsPage.saveBtn.click()
+      await pluginsPage.waitForSuccessToast()
+      await pluginsPage.dismissToasts()
+      await expect(pluginsPage.sheet).not.toBeVisible({ timeout: 10000 })
+    }
+
+    test('should install an inline Starlark plugin from the starter script', async ({ pluginsPage }) => {
+      const name = `starlark-inline-${Date.now()}`
+      createdPlugins.push(name)
+      await installStarterPlugin(pluginsPage, name)
+
+      const response = await getStoredPlugin(pluginsPage, name)
+      expect(response.status(), await response.text()).toBe(200)
+      const stored = await response.json()
+      expect(stored.type).toBe('starlark')
+      expect(stored.source).toContain('def pre_llm_hook(ctx, req):')
+      expect(stored.path ?? null).toBeNull()
+
+      await pluginsPage.selectPlugin(name)
+      await expect(pluginsPage.page.getByTestId('plugin-kind-badge')).toHaveText('Starlark script')
+      await expect(pluginsPage.starlarkEditor(pluginsPage.page.locator('form'))).toBeVisible()
+    })
+
+    test('should show a script that does not compile under the editor', async ({ pluginsPage }) => {
+      const name = `starlark-broken-${Date.now()}`
+      createdPlugins.push(name)
+      await pluginsPage.openStarlarkInstallSheet(name)
+      await pluginsPage.setStarlarkScript(brokenScript)
+      await pluginsPage.saveBtn.click()
+
+      const message = pluginsPage.sheet.getByText(/Invalid plugin: .*:2:/)
+      await expect(message).toBeVisible({ timeout: 10000 })
+      await expect(pluginsPage.sheet).toBeVisible()
+
+      const response = await getStoredPlugin(pluginsPage, name)
+      expect(response.status(), await response.text()).toBe(404)
+      await pluginsPage.cancelPlugin()
+    })
+
+    test('should upload a .star file into the editor', async ({ pluginsPage }) => {
+      await pluginsPage.openStarlarkInstallSheet(`starlark-upload-${Date.now()}`)
+      await pluginsPage.uploadStarlarkFile('guard.star', editedScript)
+      await expect.poll(() => pluginsPage.getStarlarkScript()).toBe(editedScript)
+
+      await pluginsPage.uploadStarlarkFile('guard.py', 'x = 1\n')
+      await expect(pluginsPage.getToast('error')).toContainText('Choose a .star file')
+      expect(await pluginsPage.getStarlarkScript()).toBe(editedScript)
+      await pluginsPage.cancelPlugin()
+    })
+
+    test('should validate a Starlark script path and sha256', async ({ pluginsPage }) => {
+      await pluginsPage.openStarlarkInstallSheet(`starlark-path-${Date.now()}`)
+      await pluginsPage.sheet.getByTestId('plugin-source-mode-path').click()
+
+      const pathInput = pluginsPage.sheet.getByTestId('plugin-source-path-input')
+      await pathInput.fill('/opt/plugins/guard.py')
+      await expect(pluginsPage.sheet.getByText(/absolute path to a \.star file/i)).toBeVisible()
+      await expect(pluginsPage.saveBtn).toBeDisabled()
+
+      await pathInput.fill('/opt/plugins/guard.star')
+      await pluginsPage.sheet.getByTestId('plugin-source-sha256-input').fill('not-a-digest')
+      await expect(pluginsPage.sheet.getByText(/64 hexadecimal characters/i).last()).toBeVisible()
+      await expect(pluginsPage.saveBtn).toBeDisabled()
+
+      await pluginsPage.sheet.getByTestId('plugin-source-sha256-input').fill('a'.repeat(64))
+      await expect(pluginsPage.saveBtn).toBeEnabled()
+      await pluginsPage.cancelPlugin()
+    })
+
+    test('should edit a Starlark plugin script and keep it on a toggle', async ({ pluginsPage }) => {
+      const name = `starlark-edit-${Date.now()}`
+      createdPlugins.push(name)
+      await installStarterPlugin(pluginsPage, name)
+
+      await pluginsPage.selectPlugin(name)
+      const view = pluginsPage.page.locator('form')
+      await pluginsPage.setStarlarkScript(editedScript, view)
+      const saveBtn = pluginsPage.page.getByRole('button', { name: /Save Changes/i })
+      await expect(saveBtn).toBeEnabled({ timeout: 5000 })
+      await saveBtn.click()
+      await pluginsPage.waitForSuccessToast()
+      await pluginsPage.dismissToasts()
+
+      let response = await getStoredPlugin(pluginsPage, name)
+      expect(response.status(), await response.text()).toBe(200)
+      expect((await response.json()).source).toBe(editedScript)
+
+      // Toggling the plugin sends no code fields; the stored script stays.
+      await pluginsPage.togglePluginEnabled(name)
+      response = await getStoredPlugin(pluginsPage, name)
+      expect(response.status(), await response.text()).toBe(200)
+      const stored = await response.json()
+      expect(stored.type).toBe('starlark')
+      expect(stored.source).toBe(editedScript)
     })
   })
 })
